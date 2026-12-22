@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "notion-inbox": {
+      "command": "node",
+      "args": ["/path/to/crew/server.mjs"],
+      "env": {
+        "NODE_NO_WARNINGS": "1"
+      }
+    }
+  }
+}

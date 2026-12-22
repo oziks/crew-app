@@ -1,0 +1,229 @@
+import AppKit
+import InboxUI
+import InboxCore
+import SwiftUI
+
+// The IDE: a regular window (Dock, ⌘Tab, full screen), next to the ⌥Space panel kept for quick looks.
+// --light / --dark force a look (screenshots); otherwise it follows the system.
+@main
+struct InboxIDEApp: App {
+  @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+  @State private var model = IDEModel()
+
+  init() {
+    NSApplication.shared.setActivationPolicy(.regular)
+    let args = CommandLine.arguments
+    // After launch: set during init, it kept SwiftUI from opening any window (macOS 26).
+    DispatchQueue.main.async {
+      Appearance.follow()
+      if args.contains("--light") { NSApplication.shared.appearance = NSAppearance(named: .aqua) }
+      if args.contains("--dark") { NSApplication.shared.appearance = NSAppearance(named: .darkAqua) }
+    }
+    if let i = args.firstIndex(of: "--render-sample"), args.indices.contains(i + 1) { Sample.render(to: args[i + 1]) }
+    if let i = args.firstIndex(of: "--render-network"), args.indices.contains(i + 1) {
+      let dir = args[i + 1]
+      DispatchQueue.main.async { MainActor.assumeIsolated { NetworkRender.run(to: dir) } }
+    }
+    if let i = args.firstIndex(of: "--render-last-said"), args.indices.contains(i + 1) { BoardRender.lastSaid(to: args[i + 1]) }
+    if let i = args.firstIndex(of: "--render-board"), args.indices.contains(i + 1) {
+      let path = args[i + 1]
+      DispatchQueue.main.async { MainActor.assumeIsolated { BoardRender.run(to: path) } }
+    }
+    if args.contains("--render-network-day") {
+      DispatchQueue.main.async { MainActor.assumeIsolated { NetworkDayRender.run(args) } }
+    }
+  }
+
+  var body: some Scene {
+    Window("Crew", id: "main") {
+      IDE2View(model: model)
+        .frame(minWidth: 1100, minHeight: 680)
+        .onOpenURL { model.handle(url: $0) }
+        .background(MenuBarReopen())
+        .onAppear {
+          model.boot()
+          // Crew in the menu bar, once; never for a self-test or a demo (the real one may run beside them).
+          if MenuBar.shared == nil, !CommandLine.arguments.contains("--selftest"), Demo.scene == nil {
+            MenuBar.shared = MenuBar(model: model)
+            // UserNotifications needs an app bundle: a bare binary (a render, swift run) would crash on it.
+            if Bundle.main.bundleIdentifier != nil, !CommandLine.arguments.contains(where: { $0.hasPrefix("--render") }) {
+              Notifier.shared = Notifier(model: model)
+            }
+          }
+          if let i = CommandLine.arguments.firstIndex(of: "--selftest") {
+            let topic = CommandLine.arguments.indices.contains(i + 1) ? Int(CommandLine.arguments[i + 1]) ?? 0 : 0
+            SelfTest.run(model, topic: topic)
+          }
+          if let scene = Demo.scene { Demo.run(model, scene: scene) }
+          NSApplication.shared.activate(ignoringOtherApps: true)
+        }
+    }
+    .windowStyle(.hiddenTitleBar)
+    .defaultSize(width: 1440, height: 900)
+    // Always opens at launch: a window closed in the last session was restored as closed, and nothing showed.
+    .defaultLaunchBehavior(.presented)
+    .restorationBehavior(.disabled)
+    .commands {
+      // ⌘, opens the settings' tab, Crew's own page: no Settings window beside it.
+      CommandGroup(replacing: .appSettings) {
+        Button("Réglages…") { model.openSettings() }.keyboardShortcut(",", modifiers: .command)
+      }
+      CommandGroup(replacing: .newItem) {} // no File menu: its Close would take ⌘W from "Fermer l’onglet" (⌘N is a key)
+      CommandMenu("Agent") {
+        Button("Arrêter l’agent") { if let id = model.visibleAgent { model.kill(id) } }.keyboardShortcut(".", modifiers: .command)
+        Button("Fermer l’onglet") {
+          model.closePage(model.page)
+        }.keyboardShortcut("w", modifiers: .command)
+        Button("Fermer les autres onglets") { if let id = model.shownTab { model.closeOthers(id) } }.keyboardShortcut("w", modifiers: [.command, .option])
+      }
+      // The ticket's actions: the shared list (the panel shows the same), with its keys. ↵ and ⌘⌫ go through the key
+      // monitor (they must not fire while typing).
+      CommandMenu("Ticket") {
+        Button("Rechercher…") { model.togglePalette() }.keyboardShortcut("k", modifiers: .command)
+        Divider()
+        ForEach(model.topicActions) { a in
+          if let (key, mods) = Shortcut.parse(a.key) {
+            Button(a.label) { model.perform(a) }.keyboardShortcut(key, modifiers: mods)
+          } else {
+            Button(a.label + (a.key.isEmpty ? "" : "  " + a.key)) { model.perform(a) }
+          }
+        }
+        Divider()
+        Button("Rafraîchir l’inbox") { Task { await model.refreshFeed() } }.keyboardShortcut("r", modifiers: [.command, .option])
+      }
+    }
+  }
+}
+
+// Closing the window keeps Crew running in the menu bar (MenuBar); ⌘Q quits. Opened again from the Finder or
+// Spotlight, its window comes back.
+final class AppDelegate: NSObject, NSApplicationDelegate {
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+  @MainActor func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    if !hasVisibleWindows { MenuBar.front() }
+    return true
+  }
+}
+
+// "⇧⌘F" → f with ⌘⇧, for a menu item. nil for ↵ and ⌘⌫, which the key monitor handles.
+enum Shortcut {
+  static func parse(_ s: String) -> (KeyEquivalent, EventModifiers)? {
+    var mods: EventModifiers = []
+    var rest = Substring(s)
+    while let c = rest.first, "⌘⇧⌥⌃".contains(c) {
+      mods.insert(c == "⌘" ? .command : c == "⇧" ? .shift : c == "⌥" ? .option : .control)
+      rest = rest.dropFirst()
+    }
+    guard !mods.isEmpty, rest.count == 1, let c = rest.first, c.isLetter || c.isNumber else { return nil }
+    return (KeyEquivalent(Character(c.lowercased())), mods)
+  }
+}
+
+// --render-sample <png>: a message with code, rendered offscreen, to check the markdown and the highlighting.
+@MainActor
+enum Sample {
+  static let text = """
+  ## Diagnostic
+  Le bug vient de `add()` dans **math.mjs** : un mauvais opérateur. Il est réel et reproductible depuis le [ticket](https://notion.so).
+
+  1. Le test échoue avant la correction.
+  2. Il passe après, sans toucher `mul()`.
+
+  - **Fait** : ticket lu, bug confirmé à `math.mjs:1`.
+  - **En cours** : rien.
+    - détail imbriqué
+  - **Suite** : je lance la correction ?
+
+  > Point de vigilance : la page Notion n'existe pas, les écritures échoueront.
+
+  | Fichier | Avant | Après |
+  |---|---|---|
+  | math.mjs | a - b | a + b |
+  | math.test.mjs | absent | 3 cas |
+
+  ```ts
+  // Sums its operands.
+  export const add = (a: number, b: number): number => a + b;
+  const total = [1, 2, 3].reduce(add, 0); // 6
+  ```
+
+  ```bash
+  git log --oneline -3 $BRANCH | grep "fix" # recent fixes
+  ```
+
+  ```diff
+  --- a/math.mjs
+  -export const add = (a, b) => a - b;
+  +export const add = (a, b) => a + b;
+  ```
+
+  ```json
+  {"id": 147, "state": "triaged", "unread": true}
+  ```
+  """
+
+  static func render(to path: String) {
+    let view = MarkdownView(text).padding(24).frame(width: 760).background(Ink.bg).foregroundStyle(Ink.text)
+      .environment(\.codeScrolls, false)
+    (NSApplication.shared.appearance ?? NSAppearance(named: .aqua)!).performAsCurrentDrawingAppearance {
+      let r = ImageRenderer(content: view)
+      r.scale = 2
+      if let img = r.cgImage {
+        let rep = NSBitmapImageRep(cgImage: img)
+        try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+      }
+    }
+    exit(0)
+  }
+}
+
+// --render-board <png>: À moi and the board's rail (direction B) on the live inbox and engine, drawn offscreen in the
+// light then the dark look (<png> and <png>-dark.png), to check the board without a screen.
+@MainActor
+enum BoardRender {
+  // --render-last-said <png>: the pinned last message above a conversation, light and dark.
+  static func lastSaid(to path: String) {
+    Task { @MainActor in
+      let model = IDEModel()
+      let items: [TranscriptItem] = [
+        .text(seq: 2, text: "J’ai regardé le flux des notifications : le poller et les rappels passent par `osascript`, Crew n’a rien en propre."),
+        .tool(seq: 3, id: "a", name: "Bash", summary: "npm test", state: .ok, output: ""),
+        .text(seq: 4, text: "Les 242 tests passent. Je branche la notif de Crew et le journal côté moteur."),
+      ]
+      let said = "aussi ce qui serait génial dans les vues prompt, que mon dernier message soit glué dans le header, et que je puisse cliquer dessus pour revenir le plus facilement dessus"
+      for (look, file) in [(NSAppearance.Name.aqua, path), (.darkAqua, path.replacingOccurrences(of: ".png", with: "-dark.png"))] {
+        let view = VStack(spacing: 0) {
+          LastSaid(text: said) {}
+          VStack(alignment: .leading, spacing: 14) {
+            ForEach(items) { ItemView(model: model, agentId: 0, item: $0) }
+          }.frame(maxWidth: IDEModel.measure).padding(24).frame(maxWidth: .infinity)
+          Spacer()
+        }.frame(width: 900, height: 330).background(Ink.bg)
+        NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
+          let r = ImageRenderer(content: view.environment(\.colorScheme, look == .darkAqua ? .dark : .light).environment(\.drawnStill, true))
+          r.scale = 1.5
+          if let img = r.cgImage { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file)) }
+        }
+      }
+      exit(0)
+    }
+  }
+  static func run(to path: String) {
+    let model = IDEModel()
+    Task { @MainActor in
+      await model.refreshFeed()
+      await model.refreshAgents()
+      model.scope = .waiting
+      for (look, file) in [(NSAppearance.Name.aqua, path), (.darkAqua, path.replacingOccurrences(of: ".png", with: "-dark.png"))] {
+        let view = SpacePage(model: model).frame(width: 1320, height: 820).background(Ink.bg)
+        NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
+          let r = ImageRenderer(content: view.environment(\.colorScheme, look == .darkAqua ? .dark : .light).environment(\.drawnStill, true))
+          r.scale = 1.5
+          if let img = r.cgImage { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file)) }
+        }
+      }
+      exit(0)
+    }
+  }
+}

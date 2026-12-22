@@ -1,0 +1,73 @@
+#!/bin/bash
+# Gives a git worktree its dependencies without a full install: every node_modules of the main checkout is cloned
+# (APFS copy-on-write: a few seconds, no extra disk; pnpm's virtual store, node_modules/.pnpm, is linked relatively so
+# its clone holds). Then, in the background: under pnpm (pnpm-lock.yaml at the root), always the repo's own `bin/deps ci`
+# over the clone in its core projects, as bin/worktree-setup does (pnpm's workspace state names the main checkout's
+# path, so a clone alone fails its checks; with everything there it takes seconds); under npm, `npm install` only in
+# each project whose package-lock.json differs from the main checkout's. A node_modules symlink (shared with another
+# worktree) is replaced by a clone; a real node_modules already there is left alone.
+#
+#   wt-deps [worktree]   (default: the current directory)
+#
+# Called by the repo's local post-checkout hook after `git worktree add`, so worktrees made by Crew, Claude Code or by
+# hand all get it. Log: <worktree>/.wt-deps.log.
+set -euo pipefail
+
+wt=$(cd "${1:-.}" && pwd -P)
+common=$(git -C "$wt" rev-parse --path-format=absolute --git-common-dir)
+main=$(dirname "$common")
+[ "$main" = "$wt" ] && { echo "wt-deps: $wt is the main checkout" >&2; exit 0; }
+log="$wt/.wt-deps.log"
+: >"$log"
+
+# clonefile(2) clones a whole directory tree in one call (~2 s for 90k files); cp -c clones file by file (~1 min).
+clone() {
+  /usr/bin/python3 -I -c 'import ctypes, sys
+libc = ctypes.CDLL("libc.dylib", use_errno=True)
+sys.exit(libc.clonefile(sys.argv[1].encode(), sys.argv[2].encode(), 0) != 0)' "$1" "$2" 2>/dev/null || cp -c -R "$1" "$2"
+}
+
+stale=()
+while IFS= read -r nm; do
+  rel=${nm#"$main"/}
+  dir=$(dirname "$rel")
+  target="$wt/$rel"
+  [ -f "$wt/$dir/package.json" ] || continue
+  if [ -L "$target" ]; then rm "$target"; fi
+  if [ -e "$target" ]; then echo "kept   $rel" >>"$log"; continue; fi
+  clone "$nm" "$target"
+  echo "cloned $rel" >>"$log"
+  if ! cmp -s "$main/$dir/package-lock.json" "$wt/$dir/package-lock.json"; then stale+=("$dir"); fi
+done < <(find "$main" -maxdepth 3 -type d -name node_modules -prune -not -path '*/node_modules/*/*' -print)
+
+# pnpm: its workspace state names each project by its absolute path, the main checkout's in the clone: renamed to the
+# worktree's, else pnpm's checks (the pre-push's bin/deps ls) see another workspace. Then its core projects installed
+# over the clone by the repo's bin/deps (node from .nvmrc), for a lockfile that moved since the main checkout's install.
+if [ -f "$main/pnpm-lock.yaml" ]; then
+  state="node_modules/.pnpm-workspace-state-v1.json"
+  [ -f "$main/$state" ] && sed "s#\"$main#\"$wt#g" "$main/$state" >"$wt/$state" && echo "state  $state" >>"$log"
+  (
+    cd "$wt"
+    source "$HOME/.nvm/nvm.sh" >/dev/null 2>&1 || true
+    for dir in . lemapp lemapp/fastify-server; do
+      [ -f "$dir/package.json" ] || continue
+      echo "bin/deps ci in ${dir}" >>"$log"
+      (cd "$dir" && nvm exec --silent -- "$wt/bin/deps" ci --prefer-offline >>"$log" 2>&1) || echo "bin/deps ci failed in ${dir}" >>"$log"
+    done
+    echo "done" >>"$log"
+  ) </dev/null >/dev/null 2>&1 &
+  echo "wt-deps: cloned, bin/deps ci running (log: $log)"
+  exit 0
+fi
+
+[ ${#stale[@]} -eq 0 ] && { echo "done: lockfiles match the main checkout" >>"$log"; exit 0; }
+
+# The lockfile moved since the main checkout's install: npm brings the clone up to date (most of it is already there).
+(
+  for dir in "${stale[@]}"; do
+    echo "npm install in ${dir} (lockfile differs)" >>"$log"
+    (cd "$wt/$dir" && npm install --no-audit --no-fund --prefer-offline >>"$log" 2>&1) || echo "npm install failed in ${dir}" >>"$log"
+  done
+  echo "done" >>"$log"
+) </dev/null >/dev/null 2>&1 &
+echo "wt-deps: cloned, npm install running for ${stale[*]} (log: $log)"

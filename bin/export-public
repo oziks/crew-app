@@ -1,0 +1,57 @@
+#!/bin/bash
+# Exports the committed HEAD into a separate repository, the public one, as one new commit: never this repository's
+# history. Refuses while a tracked file holds personal or employer data: the words in CREW_DENY, plus the Notion ids
+# and links of the local config.json. The first export makes a repository with a single commit.
+# Usage: bin/export-public [DIR] [MESSAGE]    DIR: the public repository's checkout (default ~/Projects/crew-public)
+# Then: cd DIR && git push (the remote is yours to add: git remote add origin git@github.com:OWNER/REPO.git).
+set -euo pipefail
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+DEST="${1:-$HOME/Projects/crew-public}"
+MESSAGE="${2:-Crew}"
+AUTHOR="${CREW_EXPORT_AUTHOR:?set CREW_EXPORT_AUTHOR, e.g. \"name <id+login@users.noreply.github.com>\"}"
+CONFIG="${CREW_CONFIG:-$HOME/.notion-inbox/config.json}"
+
+[ -z "$(git -C "$HERE" status --porcelain)" ] || echo "note: uncommitted changes are left out (HEAD only)." >&2
+
+tree=$(mktemp -d)
+trap 'rm -rf "$tree" "$tree.deny"' EXIT
+git -C "$HERE" archive HEAD | tar -x -C "$tree"
+
+# What must not leave: words (CREW_DENY, "|"-separated, extended regex) and every id, URL and path of the config
+# (fixed strings). A grep that fails (exit 2) refuses too: the scan must never pass by error.
+scan() { # scan GREP_ARGS… → prints the hits; exit 0 hits, 1 none, 2 error
+  local rc=0
+  grep -rIn "$@" "$tree" | sed "s|^$tree/||" || rc=${PIPESTATUS[0]}
+  return "$rc"
+}
+fixed="$tree.deny"
+: >"$fixed"
+if [ -f "$CONFIG" ]; then
+  jq -r '[.notion.userId, (.notion.watchedDatabases // [])[], .links.github, .links.notion, .repo, .devUrl] | .[] | select(. != null and (. | length) >= 8)' "$CONFIG" |
+    while IFS= read -r v; do
+      printf '%s\n' "$v"
+      if [[ "$v" =~ ^[0-9a-f-]{32,36}$ ]]; then printf '%s\n' "${v//-/}"; fi
+    done >"$fixed"
+fi
+for kind in words fixed; do
+  if [ "$kind" = words ]; then [ -n "${CREW_DENY:-}" ] || continue; args=(-E -e "$CREW_DENY"); else [ -s "$fixed" ] || continue; args=(-F -f "$fixed"); fi
+  set +e; hits=$(scan "${args[@]}"); rc=$?; set -e
+  if [ "$rc" -eq 0 ]; then echo "Refused: personal data in the tracked files:" >&2; echo "$hits" | cut -c1-200 >&2; exit 1; fi
+  [ "$rc" -eq 1 ] || { echo "Refused: the scan failed (grep exit $rc)." >&2; exit 1; }
+done
+rm -f "$fixed"
+
+if [ ! -d "$DEST/.git" ]; then
+  mkdir -p "$DEST"
+  git -C "$DEST" init -q -b main
+fi
+rsync -a --delete --exclude .git "$tree/" "$DEST/"
+git -C "$DEST" add -A
+if git -C "$DEST" diff --cached --quiet; then
+  echo "Nothing changed since the last export."
+  exit 0
+fi
+name="${AUTHOR% <*}" email="${AUTHOR##*<}" email="${email%>}"
+GIT_AUTHOR_NAME="$name" GIT_AUTHOR_EMAIL="$email" GIT_COMMITTER_NAME="$name" GIT_COMMITTER_EMAIL="$email" \
+  git -C "$DEST" commit -q -m "$MESSAGE"
+echo "Exported to $DEST: $(git -C "$DEST" log --oneline -1)"

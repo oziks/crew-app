@@ -1,0 +1,8 @@
+import { describe, expect, it } from "vitest";
+import { toCsv } from "./csv";
+
+describe("toCsv", () => {
+  it("quotes every cell", () => {
+    expect(toCsv([{ title: "a", folder: "b", updatedAt: "c" }])).toContain('"a","b","c"');
+  });
+});

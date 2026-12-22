@@ -1,0 +1,22 @@
+{
+  "name": "Alex",
+  "notion": {
+    "userId": "00000000-0000-0000-0000-000000000000",
+    "watchedDatabases": ["00000000000000000000000000000000"],
+    "squad": "My team"
+  },
+  "repo": "~/Projects/my-app",
+  "branch": "main",
+  "worktrees": "~/Projects/worktree",
+  "github": { "repo": "my-org/my-app" },
+  "devUrl": "http://localhost:3000",
+  "commands": { "fix": "" },
+  "links": {
+    "github": "https://github.com/pulls/authored",
+    "notion": "https://www.notion.so"
+  },
+  "settings": {
+    "github.rereview": "",
+    "prod.url": ""
+  }
+}

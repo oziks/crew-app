@@ -1,0 +1,6 @@
+{
+  "name": "tidy",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "test": "vitest run" }
+}

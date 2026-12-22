@@ -1,0 +1,6 @@
+import { expect, it } from "vitest";
+import { search } from "./index";
+
+it("leaves archived notes out", () => {
+  expect(search("budget").map((n) => n.id)).toEqual(["n1"]);
+});

@@ -1,0 +1,14 @@
+{
+  "name": "crew-demo-motion",
+  "private": true,
+  "type": "module",
+  "description": "Code-driven compositor for the Crew presentation video",
+  "scripts": {
+    "render": "node src/render.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "inter-ui": "4.1.1",
+    "@fontsource/jetbrains-mono": "5.3.1"
+  }
+}

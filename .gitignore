@@ -1,0 +1,7 @@
+node_modules
+app/.build/
+demo/clips/
+demo/out/
+demo/**/*.mp3
+demo/**/*.wav
+.mcp.json

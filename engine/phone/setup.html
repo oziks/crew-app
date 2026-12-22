@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer Crew</title>
+<style>
+  body { margin: 0; background: #151618; color: #d4d6da; font: 16px/1.5 -apple-system, sans-serif; padding: 28px 22px 40px; }
+  h1 { color: #edeef0; font-size: 22px; margin: 0 0 6px; } p.lead { color: #a0a4ab; margin: 0 0 26px; }
+  ol { padding: 0; margin: 0; list-style: none; counter-reset: s; }
+  li { counter-increment: s; background: #111113; border: 1px solid rgba(255,255,255,.08); border-radius: 12px; padding: 16px 16px 16px 54px; margin-bottom: 12px; position: relative; }
+  li::before { content: counter(s); position: absolute; left: 16px; top: 15px; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.06); color: #edeef0; font-weight: 600; text-align: center; line-height: 26px; font-size: 14px; }
+  b { color: #edeef0; } small { color: #80848c; display: block; margin-top: 4px; font-size: 13.5px; }
+  a.btn { display: inline-block; margin-top: 10px; background: #2b62ee; color: #fff; text-decoration: none; font-weight: 600; padding: 10px 16px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<h1>Crew sur ton téléphone</h1>
+<p class="lead">Une fois, à la maison, sur le même Wi‑Fi que ton Mac.</p>
+<ol>
+  <li><b>Installe le certificat de Crew</b><small>Il permet à ton téléphone de faire confiance à ton Mac en HTTPS. Autorise le téléchargement du profil.</small><a class="btn" href="/crew-ca.crt">Télécharger le certificat</a></li>
+  <li><b>Installe-le, puis fais-lui confiance</b><small>Réglages › Profil téléchargé › Installer. Puis Réglages › Général › Informations › Réglages des certificats : active « mkcert ».</small></li>
+  <li><b>Ouvre Crew</b><small>Dans Safari, puis Partager › Sur l'écran d'accueil.</small><a class="btn" href="{{APP_URL}}">Ouvrir Crew</a></li>
+  <li><b>Appaire depuis l'app installée</b><small>Ouvre Crew depuis l'écran d'accueil et entre le code affiché dans Crew sur ton Mac.</small></li>
+</ol>
+</body>
+</html>

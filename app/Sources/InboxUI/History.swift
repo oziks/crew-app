@@ -1,0 +1,119 @@
+import InboxCore
+import SwiftUI
+
+// The ticket's history and summary views, shared by the panel and the IDE.
+
+// An agent's look from its rank (the feed's agents): label, color, and whether its dot breathes.
+public struct RankLook {
+  public var label: String
+  public var color: Color
+  public var live: Bool // pulses: waiting or working
+
+  public init(rank: Int) {
+    switch rank {
+    case 5: self.init("Attend", Ink.amber, live: true)
+    case 4: self.init("Échec", Ink.red, live: false)
+    case 3: self.init("Travaille", Ink.cyan, live: true)
+    case 2: self.init("Ouvert", Ink.soft, live: false)
+    default: self.init("En pause", Ink.soft, live: false)
+    }
+  }
+
+  public init(_ label: String, _ color: Color, live: Bool) { self.label = label; self.color = color; self.live = live }
+}
+
+public struct KindIcon: View {
+  var kind: String
+  var size: CGFloat = 28
+  public init(kind: String, size: CGFloat = 28) { self.kind = kind; self.size = size }
+  public var body: some View {
+    Image(systemName: Ink.kind(kind).symbol)
+      .font(.system(size: size * 0.43, weight: .semibold))
+      .foregroundStyle(Ink.muted)
+      .frame(width: size, height: size)
+      .background(Circle().fill(Ink.fillStrong))
+  }
+}
+
+// One line of a ticket's history, a timeline step: its kind's icon, headline, time, and a comment's text.
+public struct ActivityRow: View {
+  var item: Activity
+  var last: Bool
+  var open: () -> Void
+  @State private var hover = false
+  public init(item: Activity, last: Bool, open: @escaping () -> Void) { self.item = item; self.last = last; self.open = open }
+
+  public var body: some View {
+    HStack(alignment: .top, spacing: 12) {
+      VStack(spacing: 4) {
+        KindIcon(kind: item.kind, size: 22)
+        Rectangle().fill(last ? .clear : Ink.line).frame(width: 1).frame(maxHeight: .infinity)
+      }
+      .frame(width: 22)
+      VStack(alignment: .leading, spacing: 7) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text(item.headline).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(2)
+          if let ag = item.agent {
+            let look = RankLook(rank: ag.rank)
+            LiveDot(color: look.color, live: look.live)
+            if hover { Text("Ouvrir dans l’IDE →").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.blueLight) }
+          }
+          Spacer(minLength: 8)
+          Text(Clock.ago(item.date)).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+        }
+        .padding(.top, 3)
+        if let body = item.body {
+          Text(body).font(.system(size: 13)).lineSpacing(3).foregroundStyle(Ink.text)
+            .lineLimit(8)
+            .textSelection(.enabled)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Ink.fill))
+        }
+      }
+      .padding(.bottom, last ? 0 : 14)
+    }
+    .contentShape(Rectangle())
+    .onHover { hover = $0 && item.agent != nil }
+    .onTapGesture { open() }
+  }
+}
+
+// The ticket's summary: 2 to 4 sentences on what it asks and where it stands, then what changed since the user's last
+// visit (only while the ticket is unread). Written by the engine; "Résumé en cours…" while it writes a new one.
+public struct SummaryCard: View {
+  var summary: TopicSummary?
+  var unread: Bool
+  public init(summary: TopicSummary?, unread: Bool) { self.summary = summary; self.unread = unread }
+  public var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(spacing: 6) {
+        Image(systemName: "text.alignleft").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
+        Text("Résumé").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.faint)
+        if summary?.pending != false {
+          ProgressView().controlSize(.mini)
+          Text(summary?.summary == nil ? "en cours…" : "mise à jour…").font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+        }
+      }
+      if let text = summary?.summary {
+        Text(text).font(.system(size: 13)).lineSpacing(3.5).foregroundStyle(Ink.text)
+          .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+      } else if summary?.pending == false || summary == nil {
+        Text("Pas de résumé : le moteur ne répond pas.").font(.system(size: 12.5)).foregroundStyle(Ink.faint)
+      }
+      if unread, let since = summary?.since {
+        // What is new: an accent bar on its left, no tinted box.
+        VStack(alignment: .leading, spacing: 2) {
+          Text("Depuis ta dernière visite").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.blueLight)
+          Text(since).font(.system(size: 13)).lineSpacing(3).foregroundStyle(Ink.text)
+            .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+        }
+        .padding(.leading, 12).padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 1).fill(Ink.blue).frame(width: 2) }
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .animation(.easeOut(duration: 0.2), value: summary)
+  }
+}
