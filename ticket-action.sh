@@ -24,8 +24,11 @@ label_sql() {
       WHERE e.agent_id = $1 AND e.type = 'user' AND length(trim(json_extract(e.data, '$.text'))) >= 6
         AND json_extract(e.data, '$.text') NOT LIKE '/%' AND json_extract(e.data, '$.text') NOT LIKE 'Analyse le ticket%'
         AND json_extract(e.data, '$.text') NOT LIKE 'Corrige le ticket%'
+        AND json_extract(e.data, '$.text') NOT LIKE 'Analyse the Notion ticket%' AND json_extract(e.data, '$.text') NOT LIKE 'Fix the Notion ticket%'
         AND json_extract(e.data, '$.text') NOT LIKE 'This session is being continued%'
-        AND json_extract(e.data, '$.text') NOT LIKE 'Tu reprends le travail d%' ORDER BY e.seq LIMIT 1)
+        AND json_extract(e.data, '$.text') NOT LIKE 'You take over the work of a previous agent%'
+        AND json_extract(e.data, '$.text') NOT LIKE 'Tu reprends le travail d%'
+        AND json_extract(e.data, '$.text') NOT LIKE 'Go ahead:%' AND json_extract(e.data, '$.text') NOT LIKE 'Vas-y :%' ORDER BY e.seq LIMIT 1)
 SQL
 }
 
@@ -173,16 +176,17 @@ mark_seen() { q "UPDATE topics SET seen_at = $NOW WHERE id = $id"; }
 prs_context() {
   local list
   list=$(q "SELECT url FROM prs WHERE topic_id = $id ORDER BY created_at" | paste -sd' ' -)
-  [ -n "$list" ] && printf ' PR déjà ouverte(s) pour ce ticket : %s : pars de là.' "$list"
+  [ -n "$list" ] && printf ' PR(s) already open for this ticket: %s: start from there.' "$list"
 }
 
 # The user's own Claude Code command for a full fix (config "commands": {"fix": "/ticket"}): the fix agent's first
-# message is then that command and the ticket's URL; without it, a built-in instruction.
+# message is then that command and the ticket's URL; without it, a built-in instruction. The prompts are English; the
+# engine adds the language the agent talks to the user in (engine/language.mjs).
 CONFIG="${CREW_CONFIG:-$HOME/.notion-inbox/config.json}"
 fix_command=""
 [ -f "$CONFIG" ] && command -v jq >/dev/null && fix_command=$(jq -r '.commands.fix // empty' "$CONFIG" 2>/dev/null || true)
-analyse_prompt="Analyse le ticket Notion $url (topic inbox #$id).$(prs_context || true) Lis-le avec ses commentaires, vérifie dans le code sur la branche principale à jour, puis donne : ce qui est demandé, si c'est réel, la cause probable (fichier:ligne), le plan de correction, le test de régression à ajouter. LECTURE SEULE : n'écris rien dans Notion (ni statut, ni Dev, ni commentaire), ne modifie pas de code, pas de branche ni commit. Termine en me demandant si je lance ${fix_command:-la correction}."
-fix_prompt="Corrige le ticket Notion $url (topic inbox #$id).$(prs_context || true) Lis-le en entier avec ses commentaires, reproduis le problème, trouve la cause, puis corrige-le sur une branche dédiée avec un test de régression qui échoue avant le correctif et passe après. Ouvre ensuite la PR. N'écris rien dans Notion (statut, commentaire, champs) sans mon go."
+analyse_prompt="Analyse the Notion ticket $url (inbox topic #$id).$(prs_context || true) Read it with its comments, check in the code on the up-to-date main branch, then give: what is asked, whether it is real, the likely cause (file:line), the fix plan, the regression test to add. READ ONLY: write nothing to Notion (no status, no Dev, no comment), change no code, no branch nor commit. End by asking me whether I start ${fix_command:-the fix}."
+fix_prompt="Fix the Notion ticket $url (inbox topic #$id).$(prs_context || true) Read it in full with its comments, reproduce the problem, find the cause, then fix it on a dedicated branch with a regression test that fails before the fix and passes after. Then open the PR. Write nothing to Notion (status, comment, fields) without my go."
 
 case "$action" in
   seen) mark_seen ;;
@@ -192,8 +196,8 @@ case "$action" in
       chat) # a free agent: it starts from the ticket itself, read in full, before the user's first words
         nstatus=$(q "SELECT coalesce(notion_status, '') FROM topics WHERE id = $id")
         parent=$(q "SELECT coalesce(parent_title, '') FROM topics WHERE id = $id")
-        printf 'Contexte : ticket Notion « %s » %s (topic inbox #%s%s%s), dans ton worktree.%s Avant de répondre, lis le ticket en entier avec ses commentaires (Notion), et les PR liées s’il y en a ; puis réponds à mon message en t’appuyant dessus. N’écris rien dans Notion, le code ou GitHub sans mon go.\n\n' \
-          "$title" "$url" "$id" "${nstatus:+, statut $nstatus}" "${parent:+, parent « $parent »}" "$(prs_context || true)" ;;
+        printf 'Context: Notion ticket "%s" %s (inbox topic #%s%s%s), in your worktree.%s Before answering, read the ticket in full with its comments (Notion), and the linked PRs if any; then answer my message based on them. Write nothing to Notion, the code or GitHub without my go.\n\n' \
+          "$title" "$url" "$id" "${nstatus:+, status $nstatus}" "${parent:+, parent \"$parent\"}" "$(prs_context || true)" ;;
       analyse) printf '%s' "$analyse_prompt" ;;
       fix) if [ -n "$fix_command" ]; then printf '%s %s%s' "$fix_command" "$url" "$(prs_context || true)"; else printf '%s' "$fix_prompt"; fi ;;
       *) echo "unknown kind: $3" >&2; exit 1 ;;

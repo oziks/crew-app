@@ -15,6 +15,19 @@ public enum CrewConfig {
     return json
   }
 
+  // The file read again: a change another of the apps made (the panel follows the IDE's language).
+  public static func reload() { values = load() }
+
+  // Sets a top-level key and writes the file back, keeping its other keys (the settings page's language choices).
+  public static func set(_ key: String, _ value: String) {
+    var json = load()
+    json[key] = value
+    guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]) else { return }
+    try? FileManager.default.createDirectory(atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    FileManager.default.createFile(atPath: path, contents: data + Data("\n".utf8), attributes: [.posixPermissions: 0o600])
+    values = json
+  }
+
   // A value by its dotted key ("links.github"), nil when absent or empty.
   public static func string(_ key: String) -> String? {
     var node: Any? = values

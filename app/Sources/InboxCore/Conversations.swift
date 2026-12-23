@@ -6,7 +6,7 @@ public enum Conversations {
   // A conversation's name: its title (Crew's or the user's), else their first message, else « Nouvelle conversation ». The
   // engine cuts a first message at 40 characters: the name then ends on a whole word.
   public static func title(_ label: String?) -> String {
-    guard var l = label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return "Nouvelle conversation" }
+    guard var l = label?.trimmingCharacters(in: .whitespacesAndNewlines), !l.isEmpty else { return tr("Nouvelle conversation") }
     if l.count >= 40, let sp = l.lastIndex(of: " ") {
       l = String(l[..<sp]).trimmingCharacters(in: CharacterSet(charactersIn: " :,;")) + "…"
     }
@@ -16,17 +16,17 @@ public enum Conversations {
   // Its last activity, as a list says it: 08:52, Hier, Mardi, 12 déc.
   public static func when(_ d: Date?, now: Date = Date(), calendar cal: Calendar = .current) -> String {
     guard let d else { return "" }
-    let fr = Locale(identifier: "fr_FR")
+    let locale = L10n.locale
     if cal.isDate(d, inSameDayAs: now) {
-      return d.formatted(Date.FormatStyle(timeZone: cal.timeZone).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(fr))
+      return d.formatted(Date.FormatStyle(timeZone: cal.timeZone).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(locale))
     }
     let days = cal.dateComponents([.day], from: cal.startOfDay(for: d), to: cal.startOfDay(for: now)).day ?? 99
-    if days == 1 { return "Hier" }
+    if days == 1 { return tr("Hier") }
     if days < 7 {
-      let w = d.formatted(Date.FormatStyle(timeZone: cal.timeZone).weekday(.wide).locale(fr))
+      let w = d.formatted(Date.FormatStyle(timeZone: cal.timeZone).weekday(.wide).locale(locale))
       return w.prefix(1).uppercased() + w.dropFirst()
     }
-    return d.formatted(Date.FormatStyle(timeZone: cal.timeZone).day().month(.abbreviated).locale(fr))
+    return d.formatted(Date.FormatStyle(timeZone: cal.timeZone).day().month(.abbreviated).locale(locale))
   }
 
   public static let groups = ["Aujourd’hui", "Hier", "Cette semaine", "Plus tôt"]

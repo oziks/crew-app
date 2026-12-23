@@ -30,7 +30,7 @@ public struct DailyBrief: Sendable {
     let blocked = waiting.filter { [.request, .failed].contains($0.0) }.map(\.1)
     let unblock = waiting.filter { [.ciRed, .merged].contains($0.0) }.map(\.1)
       + open.filter { !used.contains($0.id) && ScopeRules.prGroup($0) == "Prêtes à merger" }
-        .compactMap { t in Self.ready(t).map { Item(topic: t, line: "PR #\($0.number) prête à merger") } }
+        .compactMap { t in Self.ready(t).map { Item(topic: t, line: tr("PR #%d prête à merger", $0.number)) } }
     let back = waiting.filter { [.reminder, .finished].contains($0.0) }.map(\.1)
     let today = open.filter {
       guard $0.snoozed, let r = $0.reminder, r.kind == "date", let d = r.due else { return false }
@@ -39,10 +39,10 @@ public struct DailyBrief: Sendable {
     .sorted { ($0.reminder?.due ?? now) < ($1.reminder?.due ?? now) }
     .map { Item(topic: $0, line: ScopeRules.line($0, reason: nil, agent: nil)) }
     let sections = [
-      Section(title: "T’attend", items: blocked),
-      Section(title: "Débloque la suite", items: unblock),
-      Section(title: "Revenu vers toi", items: back),
-      Section(title: "Rappels aujourd’hui", items: today),
+      Section(title: tr("T’attend"), items: blocked),
+      Section(title: tr("Débloque la suite"), items: unblock),
+      Section(title: tr("Revenu vers toi"), items: back),
+      Section(title: tr("Rappels aujourd’hui"), items: today),
     ]
     return DailyBrief(sections: sections.filter { !$0.items.isEmpty })
   }

@@ -50,7 +50,7 @@ const cut = (s, n) => (s && s.length > n ? `${s.slice(0, n)}…` : s ?? "");
 
 // A conversation said again in a few lines, for a fresh session when its own cannot be resumed (no model call): its
 // last exchanges, the user's words and Crew's answers. who: the two names (a ticket agent's recap says « Agent »).
-export const recap = (events, { turns = 12, who = [userName({ capital: true }), "Crew"] } = {}) =>
+export const recap = (events, { turns = 12, who = [userName({ capital: true, fallback: "the user" }), "Crew"] } = {}) =>
   events.filter((e) => (e.type === "user" && e.data.from !== "crew") || e.type === "text")
     .slice(-turns)
     .map((e) => `${e.type === "user" ? who[0] : who[1]} : ${cut(String(e.data.text ?? "").replace(/\s+/g, " ").trim(), 600)}`)

@@ -28,15 +28,16 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { noNotion, ui } from "./texts.mjs";
 import { branchOf, ticketCwd } from "./branch.mjs";
 import { choiceFor, listModels, setModel } from "./models.mjs";
 import { fixCommand, userName } from "../config.mjs";
 import { USER_KEY } from "./assistants.mjs";
 
 // The user, as the prompts name them (config "name").
-const NAME = userName();
+const NAME = userName({ fallback: "the user" });
 // A full fix, as the propose tool names it: the user's own command when set (config "commands.fix").
-const FIX = fixCommand() ?? "la correction";
+const FIX = fixCommand() ?? "the fix";
 
 const json = (res, status, body) => {
   res.writeHead(status, { "content-type": "application/json" });
@@ -177,11 +178,11 @@ export const createApi = (engine, { token, summaries = null, usage = null, ticke
           if (!engine.statuses) return json(res, 200, { databases: [] });
           return json(res, 200, { databases: await engine.statuses.databases() });
         case "PUT /statuses/:":
-          if (!engine.statuses) return json(res, 404, { error: "Notion n'est pas branché sur ce moteur" });
+          if (!engine.statuses) return json(res, 404, { error: noNotion() });
           return json(res, 200, { database: await engine.statuses.setRoles(decodeURIComponent(path[1]), await readBody(req)) });
         case "POST /topics/:/status": {
           const { status, role, agent_id: agentId } = await readBody(req);
-          if (!status?.trim()) return json(res, 400, { error: "status vide" });
+          if (!status?.trim()) return json(res, 400, { error: ui("status vide", "empty status") });
           return json(res, 200, await engine.setNotionStatus(id, status.trim(), { role: role ?? null, agentId: agentId == null ? null : Number(agentId) }));
         }
         case "GET /topics/:/note": return json(res, 200, { text: engine.note(id) });
@@ -227,21 +228,21 @@ export const pilotTools = async ({ createSdkMcpServer, tool }) => {
   return (engine, id) => createSdkMcpServer({
     name: "pilot",
     tools: [
-      tool("list_queue", "La file du pilote, dans l'ordre : chaque ticket, son état dans la file (todo, started, handled, skipped), son agent et sa note.",
+      tool("list_queue", "The pilot's queue, in order: each ticket, its state in the queue (todo, started, handled, skipped), its agent and its note.",
         {}, reply(() => ({ ...engine.pilotInfo(id), items: engine.queue(id) }))),
-      tool("set_plan", `Enregistre ton plan, que ${NAME} voit dans la file : pour chaque ticket sa vague (1, 2…), sa zone (fichiers ou dossiers du repo qu'il touchera, chemins relatifs) et after (le ticket de la même zone dont il part, traité avant lui).`,
+      tool("set_plan", `Saves your plan, which ${NAME} sees in the queue: for each ticket its wave (1, 2…), its area (the repo files or folders it will touch, relative paths) and after (the ticket of the same area it starts from, handled before it).`,
         { items: z.array(z.object({ topic_id: z.number(), wave: z.number(), area: z.array(z.string()), after: z.number().optional() })) },
         reply((a) => engine.pilotPlan(id, a))),
-      tool("start_agent", `Lance un agent sur un ticket de la file (plusieurs topic_ids : un seul agent pour des tickets de même cause, rattaché au premier). area : sa zone (sinon celle du plan). instructions : la consigne et la note sur les tickets précédents utiles. Refusé si la zone chevauche celle d'un agent en cours, si son ticket after n'est pas traité, si le plafond fixé par ${NAME} est atteint ou la file en pause.`,
+      tool("start_agent", `Starts an agent on a ticket of the queue (several topic_ids: a single agent for tickets with the same cause, tied to the first). area: its area (else the plan's). instructions: the instructions and the note on the useful previous tickets. Refused if the area overlaps that of an agent still at work, if its after ticket is not handled, if the cap set by ${NAME} is reached or the queue is paused.`,
         { topic_ids: z.array(z.number()).min(1), kind: z.enum(["fix", "analyse"]).default("fix"), instructions: z.string(), area: z.array(z.string()).optional() },
         reply(async (a) => ({ agent_id: await engine.pilotStart(id, a) }))),
-      tool("agent_result", "L'état d'un de tes agents, ses deux derniers messages et les PR de son ticket.",
+      tool("agent_result", "The state of one of your agents, its last two messages and its ticket's PRs.",
         { agent_id: z.number() }, reply((a) => engine.pilotResult(id, a.agent_id))),
-      tool("message_agent", "Écris à un de tes agents (il le reçoit comme une consigne du pilote).",
+      tool("message_agent", "Writes to one of your agents (it gets it as an instruction from the pilot).",
         { agent_id: z.number(), text: z.string() }, reply((a) => engine.pilotMessage(id, a.agent_id, a.text))),
-      tool("login", `Ton navigateur de test est sur une page de connexion d'un autre site : montre à ${NAME} une carte « Me connecter », il se connecte lui-même dans une fenêtre à part, puis Crew te dit que ta session est chargée. url : l'URL http(s) de la page de connexion ; topic_id : le ticket de la file que tu vérifies ; reason : pourquoi, une ligne.`,
+      tool("login", `Your test browser is on another site's login page: shows ${NAME} a "Log me in" card, they log in on their own in a separate window, then Crew tells you your session is loaded. url: the login page's http(s) URL; topic_id: the queue's ticket you are checking; reason: why, one line.`,
         { url: z.string(), topic_id: z.number(), reason: z.string().optional() }, reply((a) => engine.pilotLogin(id, a))),
-      tool("mark_ticket", "Marque un ticket de la file : handled (traité, note : la PR ou le résultat) ou skipped (passé, note : pourquoi). Libère sa place dans le rythme.",
+      tool("mark_ticket", "Marks a ticket of the queue: handled (note: the PR or the result) or skipped (note: why). Frees its slot in the pace.",
         { topic_id: z.number(), state: z.enum(["handled", "skipped"]), note: z.string().optional() },
         reply((a) => engine.pilotMark(id, a))),
     ],
@@ -261,18 +262,18 @@ export const assistantTools = async ({ createSdkMcpServer, tool }) => {
   return (engine, id) => createSdkMcpServer({
     name: "assistant",
     tools: [
-      tool("inbox_overview", `Les tickets ouverts de ${NAME}, du plus récent au plus ancien : état, statut Notion, non lu, PR (état, CI, review), agents (statut, dernier message), rappel, note de ${NAME}.`,
+      tool("inbox_overview", `${NAME}'s open tickets, newest first: state, Notion status, unread, PRs (state, CI, review), agents (status, last message), reminder, ${NAME}'s note.`,
         {}, reply(() => engine.overview())),
-      tool("topic_detail", `Un ticket en entier : journal Notion (fin), note de ${NAME}, rappel, PR, et les derniers messages de ses agents.`,
+      tool("topic_detail", `One ticket in full: Notion log (its end), ${NAME}'s note, reminder, PRs, and its agents' last messages.`,
         { topic_id: z.number() }, reply((a) => engine.topicDetail(a.topic_id))),
-      tool("show_tickets", `Montre des tickets à ${NAME} en cartes cliquables, par groupes : l'app dessine chacun avec son état, ses PR et son agent à jour. note : une ligne, ce qu'il faut faire ou ce qui bloque.`,
+      tool("show_tickets", `Shows tickets to ${NAME} as clickable cards, in groups: the app draws each with its state, its PRs and its agent, up to date. note: one line, what needs doing or what blocks.`,
         { groups: z.array(z.object({ title: z.string(), items: z.array(z.object({ topic_id: z.number(), note: z.string().optional() })).min(1) })).min(1) },
         reply((a) => engine.showTickets(id, a))),
-      tool("propose_actions", `Propose à ${NAME} une carte d'actions qu'il applique ou ignore dans l'app (rien ne change avant). op : todo (à faire), doing (en cours), done (terminé), ignored, remind (when = "prod" ou date ISO 8601 avec décalage, text = quoi faire alors), unremind, analyse (lance un agent d'analyse), assign (assigne ${NAME} dans Notion : topic_id, ou url = le lien Notion d'un ticket hors de l'inbox et title = son titre), pilot (lance un pilote : title = son nom, text = la consigne, topic_ids = ses tickets, plus ceux des assign de la carte). reason : pourquoi, une ligne.`,
+      tool("propose_actions", `Proposes to ${NAME} a card of actions they apply or ignore in the app (nothing changes before). op: todo (to do), doing (in progress), done (finished), ignored, remind (when = "prod" or an ISO 8601 date with its offset, text = what to do then), unremind, analyse (starts an analysis agent), assign (assigns ${NAME} in Notion: topic_id, or url = the Notion link of a ticket outside the inbox and title = its title), pilot (starts a pilot: title = its name, text = the instructions, topic_ids = its tickets, plus those of the card's assign actions). reason: why, one line.`,
         { reason: z.string(), actions: z.array(z.object({ topic_id: z.number().optional(), op: z.enum(["todo", "doing", "done", "ignored", "remind", "unremind", "analyse", "assign", "pilot"]),
           when: z.string().optional(), text: z.string().optional(), title: z.string().optional(), url: z.string().optional(), topic_ids: z.array(z.number()).optional() })).min(1) },
         reply((a) => engine.propose(id, a))),
-      tool("set_title", `Le titre de cette conversation dans la liste de ${NAME} : 3 à 5 mots, après ta première réponse. Sans effet si ${NAME} l'a nommée lui-même.`,
+      tool("set_title", `This conversation's title in ${NAME}'s list: 3 to 5 words, after your first answer. No effect if ${NAME} named it themselves.`,
         { title: z.string() }, reply((a) => engine.setTitle(id, a.title))),
     ],
   });
@@ -284,7 +285,7 @@ export const agentTools = async ({ createSdkMcpServer, tool }) => {
   return (engine, id) => createSdkMcpServer({
     name: "crew",
     tools: [
-      tool("propose", `Montre à ${NAME} une carte qu'il applique ou ignore dans l'app : rien ne change avant. Une carte par intention. op : remind (when = "prod" ou date ISO 8601 avec décalage, heure de Paris ; text = quoi faire alors), unremind, todo, doing, done, ignored (l'état de ton ticket), remember (text = la règle, dans les mots de ${NAME} ; when = "global" ou "agent:fix", "agent:analyse", "agent:chat"), build (confier à un agent dédié un changement de l'outillage de ${NAME}, Crew compris : un outil, une commande, une skill, un bug de Crew ; title = ce qui change, en quelques mots que ${NAME} comprend sans contexte, par ex. « Crew passe les Feature feedback en cours au lancement » ; reason = ce que ${NAME} y gagne ; text = le brief complet pour l'agent qui le fera : dépôt, fichiers, comportement, tests), fix (lance ${FIX} sur le ticket : branche, correctif, tests, PR ; text = ce que l'agent fix doit savoir ou inclure), verify (une vérification dans ton navigateur de test, que tu joues toi-même quand ${NAME} l'applique ; text = le scénario, une étape par ligne ; title = un nom court), fixci (corriger la CI rouge de ta PR, que tu fais toi-même quand ${NAME} l'applique ; text = le test ou le job qui échoue et la cause, une ou deux lignes ; title optionnel), login (ton navigateur est sur une page de connexion d'un autre site : ${NAME} se connecte lui-même dans une fenêtre à part ; text = l'URL http(s) de la page de connexion), autonomy (agir sur un autre site, une fois par site ; text = l'hôte exact puis ce que tu veux y faire, une ligne). topic_id : ton ticket par défaut. reason : pourquoi, une ligne.`,
+      tool("propose", `Shows ${NAME} a card they apply or ignore in the app: nothing changes before. One card per intent. op: remind (when = "prod" or an ISO 8601 date with its offset, Paris time; text = what to do then), unremind, todo, doing, done, ignored (your ticket's state), remember (text = the rule, in ${NAME}'s words; when = "global" or "agent:fix", "agent:analyse", "agent:chat"), build (hand a dedicated agent a change to ${NAME}'s tooling, Crew included: a tool, a command, a skill, a Crew bug; title = what changes, in a few words ${NAME} understands without context, e.g. "Crew moves Feature feedback tickets to in progress at launch"; reason = what ${NAME} gains; text = the full brief for the agent that will do it: repository, files, behaviour, tests), fix (starts ${FIX} on the ticket: branch, fix, tests, PR; text = what the fix agent must know or include), verify (a check in your test browser, which you play yourself when ${NAME} applies it; text = the scenario, one step per line; title = a short name), fixci (fix your PR's red CI, which you do yourself when ${NAME} applies it; text = the failing test or job and the cause, one or two lines; title optional), login (your browser is on another site's login page: ${NAME} logs in on their own in a separate window; text = the login page's http(s) URL), autonomy (act on another site, once per site; text = the exact host then what you want to do there, one line). topic_id: your ticket by default. reason: why, one line.`,
         { reason: z.string(), actions: z.array(z.object({ op: z.enum(["remind", "unremind", "todo", "doing", "done", "ignored", "remember", "build", "fix", "verify", "fixci", "login", "autonomy"]),
           topic_id: z.number().optional(), when: z.string().optional(), title: z.string().optional(), text: z.string().optional() })).min(1) },
         async (a) => {
@@ -326,7 +327,7 @@ const phoneControl = async (engine) => {
       return state();
     },
     code() {
-      if (!live) throw Object.assign(new Error("Active d'abord le téléphone"), { status: 409 });
+      if (!live) throw Object.assign(new Error(ui("Active d'abord le téléphone", "Turn the phone on first")), { status: 409 });
       return { ...phones.code(), setup_url: live.setupUrl, app_url: live.appUrl };
     },
     remove: (id) => phones.remove(id),
@@ -485,8 +486,8 @@ export const createTickets = async (db, { notion = null, ids = null, userId = pr
   return {
     bases,
     create: async ({ base, title }) => {
-      if (!title?.trim()) throw Object.assign(new Error("Titre vide."), { status: 400 });
-      if (!(await bases()).some((b) => b.id === base)) throw Object.assign(new Error("Base inconnue."), { status: 400 });
+      if (!title?.trim()) throw Object.assign(new Error(ui("Titre vide.", "Empty title.")), { status: 400 });
+      if (!(await bases()).some((b) => b.id === base)) throw Object.assign(new Error(ui("Base inconnue.", "Unknown database.")), { status: 400 });
       const r = await create({ db, notion: client(), dbId: base, title, userId: userId ?? process.env.NOTION_USER_ID });
       return { topic_id: r.id, title: r.title, existed: !!r.existed };
     },

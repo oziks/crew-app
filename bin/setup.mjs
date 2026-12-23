@@ -38,6 +38,15 @@ console.log("\nCrew setup: a few questions, answers saved in " + tilde(path) + "
 
 cfg.name = await ask("Your first name (agents call you by it):", cfg.name ?? "");
 
+// Two languages: the app's (default: the Mac's, French or English) and the one agents answer in.
+const macLanguage = /^fr/i.test(Intl.DateTimeFormat().resolvedOptions().locale) ? "fr" : "en";
+const lang = async (q, def) => {
+  const v = (await ask(`${q} (en/fr):`, def)).toLowerCase();
+  return ["en", "fr"].includes(v) ? v : def;
+};
+cfg.language = await lang("App language", cfg.language ?? macLanguage);
+cfg.aiLanguage = await lang("Language agents answer in", cfg.aiLanguage ?? cfg.language);
+
 // You, among the workspace's people (the integration needs "Read user information including email addresses").
 const people = (await all((c) => notion(`users?page_size=100${c ? `&start_cursor=${c}` : ""}`))).filter((u) => u.type === "person");
 const email = await ask("Your Notion email:", people.find((u) => u.id === cfg.notion?.userId)?.person?.email ?? "");

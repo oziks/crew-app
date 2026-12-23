@@ -125,7 +125,7 @@ public enum NetworkBuild {
       let kind: NetNode.Kind = a.kind == "pilot" ? .pilot : .agent
       let topic = a.topicId.flatMap { byTopic[$0] }
       let named = a.title ?? a.label ?? "Agent"
-      let label = a.kind == "assistant" ? "Crew · " + (a.title ?? "conversation") : a.kind == "pilot" ? (a.pilot?.name ?? a.title ?? "Pilote")
+      let label = a.kind == "assistant" ? "Crew · " + (a.title ?? tr("conversation")) : a.kind == "pilot" ? (a.pilot?.name ?? a.title ?? tr("Pilote"))
         : a.topicId.map { t in "#\(t) " + (topic?.bareTitle ?? "") } ?? named
       add(NetNode(id: id, kind: kind, label: label, detail: a.suite ?? topic?.bareTitle ?? "", parent: parent,
                   state: state(a.status, waiting: waiting.contains(a.id)), agentId: a.id, topicId: a.topicId))
@@ -288,38 +288,38 @@ public enum NetworkSignals {
       if name == "Agent" || name == "Task", let id = e.data["id"]?.string {
         let label = input?["subagent_type"]?.string.map { $0 == "general-purpose" ? "Agent" : $0 } ?? "Agent"
         fx.spawn = NetEffect.Spawn(id: "sub:" + id, parent: me, label: label)
-        send(me, "sub:" + id, .accent, "délégué : " + (input?["description"]?.string ?? label))
+        send(me, "sub:" + id, .accent, tr("délégué : %@", input?["description"]?.string ?? label))
       } else if name == "Bash", command.contains("gh pr create") {
-        send(me, NetworkBuild.github, .success, "PR créée")
+        send(me, NetworkBuild.github, .success, tr("PR créée"))
       } else if name == "Bash", command.contains("git push") {
         if let r = repoNode { send(me, r, .plain, "git push") }
         send(me, NetworkBuild.github, .success, "git push")
       } else if name == "Bash", command.hasPrefix("gh ") || command.contains(" gh ") {
         send(me, NetworkBuild.github, .plain, "gh")
       } else if ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(name) || (name == "Bash" && command.hasPrefix("git ")) {
-        if let r = repoNode { send(me, r, .plain, name == "Bash" ? String(command.prefix(40)) : "édition") }
+        if let r = repoNode { send(me, r, .plain, name == "Bash" ? String(command.prefix(40)) : tr("édition")) }
       } else if ["Read", "Grep", "Glob"].contains(name) {
-        if let r = repoNode { send(r, me, .plain, "lecture") }
+        if let r = repoNode { send(r, me, .plain, tr("lecture")) }
       } else if name.hasPrefix("mcp__notion") || name.hasPrefix("mcp__claude_ai_Notion") {
         let write = name.contains("update") || name.contains("create") || name.contains("comment")
-        write ? send(me, NetworkBuild.notion, .plain, "écrit dans Notion") : send(NetworkBuild.notion, me, .plain, "lit Notion")
+        write ? send(me, NetworkBuild.notion, .plain, tr("écrit dans Notion")) : send(NetworkBuild.notion, me, .plain, tr("lit Notion"))
       } else if name == "mcp__pilot__message_agent" || name == "mcp__pilot__start_agent", let child = (input?["agent_id"] ?? input?["agentId"])?.number.map(Int.init) {
-        send(me, "agent:\(child)", .accent, name.hasSuffix("start_agent") ? "lancé" : "consigne")
+        send(me, "agent:\(child)", .accent, name.hasSuffix("start_agent") ? tr("lancé") : tr("consigne"))
       } else if name == "mcp__crew__propose" || name == "mcp__assistant__propose_actions" {
-        send(me, NetworkBuild.inbox, .warning, "carte")
+        send(me, NetworkBuild.inbox, .warning, tr("carte"))
       }
     case "tool_result":
       if let id = e.data["toolUseId"]?.string ?? e.data["tool_use_id"]?.string { fx.end = "sub:" + id }
     case "permission", "proposal":
-      send(me, NetworkBuild.inbox, .warning, e.type == "permission" ? "demande : " + (e.data["tool"]?.string ?? "") : "carte")
+      send(me, NetworkBuild.inbox, .warning, e.type == "permission" ? tr("demande : %@", e.data["tool"]?.string ?? "") : tr("carte"))
     case "answer", "proposal_answer":
-      send(NetworkBuild.inbox, me, .accent, "ta réponse")
+      send(NetworkBuild.inbox, me, .accent, tr("ta réponse"))
     case "user":
-      send(NetworkBuild.inbox, me, .accent, "message")
+      send(NetworkBuild.inbox, me, .accent, tr("message"))
     case "child":
-      if let c = (e.data["agentId"] ?? e.data["agent_id"])?.number.map(Int.init) { send("agent:\(c)", me, .plain, "tour fini") }
+      if let c = (e.data["agentId"] ?? e.data["agent_id"])?.number.map(Int.init) { send("agent:\(c)", me, .plain, tr("tour fini")) }
     case "notion":
-      send(me, NetworkBuild.notion, .plain, "statut : " + (e.data["status"]?.string ?? ""))
+      send(me, NetworkBuild.notion, .plain, tr("statut : %@", e.data["status"]?.string ?? ""))
     case "result":
       fx.marks.append(.init(node: me, mark: .wave))
     case "error":

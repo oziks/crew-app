@@ -8,14 +8,14 @@ public enum Scope: String, CaseIterable, Identifiable, Sendable {
 
   public var title: String {
     switch self {
-    case .waiting: return "À moi"
-    case .later: return "Plus tard"
-    case .new: return "Non lus"
-    case .doing: return "En cours"
-    case .todo: return "À faire"
+    case .waiting: return tr("À moi")
+    case .later: return tr("Plus tard")
+    case .new: return tr("Non lus")
+    case .doing: return tr("En cours")
+    case .todo: return tr("À faire")
     case .prs: return "PR"
-    case .pilots: return "Pilotes"
-    case .drafts: return "Brouillons"
+    case .pilots: return tr("Pilotes")
+    case .drafts: return tr("Brouillons")
     }
   }
 
@@ -51,22 +51,25 @@ public enum Scope: String, CaseIterable, Identifiable, Sendable {
 }
 
 // Why a ticket waits on the user, most urgent first.
-public enum WaitReason: Int, Comparable, Sendable {
+public enum WaitReason: Int, CaseIterable, Comparable, Sendable {
   case request, proposal, failed, reminder, finished, ciRed, merged
 
   public static func < (a: WaitReason, b: WaitReason) -> Bool { a.rawValue < b.rawValue }
 
-  public var group: String {
+  // The board's reason it stands for: its group is that reason's plural, one vocabulary for both.
+  public var why: BallWhy {
     switch self {
-    case .request: return "Demandes"
-    case .proposal: return "Propositions"
-    case .failed: return "En erreur"
-    case .reminder: return "Rappels"
-    case .finished: return "Terminés, non lus"
-    case .ciRed: return "CI rouge"
-    case .merged: return "Mergées, à clore"
+    case .request: return .request
+    case .proposal: return .proposal
+    case .failed: return .failed
+    case .reminder: return .reminder
+    case .finished: return .finished
+    case .ciRed: return .ciRed
+    case .merged: return .merged
     }
   }
+
+  public var group: String { why.plural }
 }
 
 // Who holds the ball on a ticket: the one rule every surface reads (board, rail, panel, menu bar). Only À moi asks
@@ -79,17 +82,17 @@ public enum Ball: Int, CaseIterable, Comparable, Sendable {
 
   public var title: String {
     switch self {
-    case .me: return "À moi"
-    case .waiting: return "J’attends quelqu’un"
-    case .agent: return "Agent bosse"
-    case .ship: return "Attend prod / merge"
-    case .later: return "Plus tard"
+    case .me: return tr("À moi")
+    case .waiting: return BallWhy.waitingOn.label
+    case .agent: return BallWhy.working.label
+    case .ship: return tr("À merger / en prod")
+    case .later: return tr("Plus tard")
     }
   }
 }
 
 // Why a ticket sits in its column, most urgent first within the column.
-public enum BallWhy: Int, Comparable, Sendable {
+public enum BallWhy: Int, CaseIterable, Comparable, Sendable {
   // À moi
   case request, proposal, question, failed, ciRed, followUp, reminder, notion, closedPR, finished, draft, idle
   // elsewhere
@@ -97,28 +100,55 @@ public enum BallWhy: Int, Comparable, Sendable {
 
   public static func < (a: BallWhy, b: BallWhy) -> Bool { a.rawValue < b.rawValue }
 
+  // A row's section on the board (singular) and the same reason as a filter or a group (plural): one source for both,
+  // so a section and its filter never name one thing two ways.
   public var label: String {
     switch self {
-    case .request: return "Demande d’un agent"
-    case .proposal: return "Proposition d’un agent"
-    case .question: return "Un agent attend ta réponse"
-    case .failed: return "Agent en erreur"
-    case .ciRed: return "CI rouge"
-    case .followUp: return "À relancer"
-    case .reminder: return "Rappel"
-    case .notion: return "Nouveau dans Notion"
-    case .closedPR: return "PR ouverte sur un ticket clos"
-    case .finished: return "Tour d’agent non lu"
-    case .draft: return "PR en brouillon"
-    case .idle: return "En cours, rien ne bouge"
-    case .waitingOn: return "J’attends quelqu’un"
-    case .review: return "En revue"
-    case .working: return "L’agent travaille"
-    case .toMerge: return "Approuvée, à merger"
-    case .merged: return "Mergée, à clore"
-    case .prod: return "Attend la prod"
-    case .dated: return "À une date"
-    case .someday: return "À démarrer"
+    case .request: return tr("Autorisation à donner")
+    case .proposal: return tr("Proposition à valider")
+    case .question: return tr("Question pour toi")
+    case .failed: return tr("Agent en erreur")
+    case .ciRed: return tr("CI rouge")
+    case .followUp: return tr("À relancer")
+    case .reminder: return tr("Rappel")
+    case .notion: return tr("Nouveau dans Notion")
+    case .closedPR: return tr("PR ouverte sur un ticket clos")
+    case .finished: return tr("Agent a fini")
+    case .draft: return tr("PR en brouillon")
+    case .idle: return tr("En cours, rien ne bouge")
+    case .waitingOn: return tr("En attente de quelqu’un")
+    case .review: return tr("En revue")
+    case .working: return tr("Agent en cours")
+    case .toMerge: return tr("Approuvée, à merger")
+    case .merged: return tr("Mergée, à clore")
+    case .prod: return tr("Attend la prod")
+    case .dated: return tr("À une date")
+    case .someday: return tr("À démarrer")
+    }
+  }
+
+  public var plural: String {
+    switch self {
+    case .request: return tr("Autorisations")
+    case .proposal: return tr("Propositions")
+    case .question: return tr("Questions")
+    case .failed: return tr("Agents en erreur")
+    case .ciRed: return tr("CI rouge")
+    case .followUp: return tr("À relancer")
+    case .reminder: return tr("Rappels")
+    case .notion: return tr("Nouveaux dans Notion")
+    case .closedPR: return tr("PR ouvertes sur un ticket clos")
+    case .finished: return tr("Agents ayant fini")
+    case .draft: return tr("PR en brouillon")
+    case .idle: return tr("En cours, rien ne bouge")
+    case .waitingOn: return tr("En attente de quelqu’un")
+    case .review: return tr("En revue")
+    case .working: return tr("Agents en cours")
+    case .toMerge: return tr("Approuvées, à merger")
+    case .merged: return tr("Mergées, à clore")
+    case .prod: return tr("Attendent la prod")
+    case .dated: return tr("À une date")
+    case .someday: return tr("À démarrer")
     }
   }
 }
@@ -200,12 +230,14 @@ public enum BallRules {
     let r = t.reminder
     switch why {
     case .question: // its Suite line, without a list's leading dash
-      return asker(t, agents: agents)?.suite.map { "Attend ta réponse · " + $0.trimmingCharacters(in: CharacterSet(charactersIn: "-\u{2013}• ")) } ?? why.label
-    case .followUp: return (r?.text).map { $0.isEmpty ? "À relancer" : "Relancer \($0) ?" } ?? "À relancer"
-    case .reminder: return "Rappel" + (r.map { $0.text.isEmpty ? "" : " : " + $0.text } ?? "")
-    case .waitingOn: return [r?.text, r.map { "relance " + $0.when(now: now) }].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
-    case .prod: return "En prod" + (r.map { $0.text.isEmpty ? "" : " : " + $0.text } ?? "")
+      return asker(t, agents: agents)?.suite.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "-\u{2013}• ")) } ?? ""
+    case .followUp: return (r?.text).map { $0.isEmpty ? tr("À relancer") : tr("Relancer %@ ?", $0) } ?? tr("À relancer")
+    case .reminder: return r.map { $0.text.isEmpty ? $0.when(now: now) : $0.text } ?? ""
+    case .waitingOn: return [r?.text, r.map { tr("relance %@", $0.when(now: now)) }].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    case .prod: return r.map { $0.text.isEmpty ? tr("En prod") : tr("En prod : %@", $0.text) } ?? tr("En prod")
     case .dated: return (r.map { $0.when(now: now) } ?? "") + (r.map { $0.text.isEmpty ? "" : " · " + $0.text } ?? "")
+    case .working: // where it stands in its own words; the column already says it works
+      return agents.filter { $0.topicId == t.id && ["working", "preparing"].contains($0.status) }.compactMap(\.suite).first ?? ""
     default: return why.label
     }
   }
@@ -274,36 +306,37 @@ public enum ScopeRules {
   public static func line(_ t: Topic, reason: WaitReason?, agent: EngineAgent?) -> String {
     let pr = t.prs.last
     switch reason {
-    case .request: return "\(waiting(agent)) en attente · Demande" + (agent?.suite.map { " · " + $0 } ?? "")
+    // Its section already says why (Autorisation à donner, Rappel…): the line says only what is new.
+    case .request: return agent?.suite ?? tr("%d en attente", waiting(agent))
     case .proposal: // the card in front of the agent's dock: its oldest (the engine lists the newest first)
-      let p = agent?.openProposals ?? []
-      let front = p.last
-      return "\(waiting(agent)) en attente · " + ProposedAction.kind(front?.actions ?? []).label + " : " + (front?.headline ?? "une carte")
-    case .failed: return "L’agent s’est arrêté sur une erreur"
+      return agent?.openProposals.last?.headline ?? tr("%d en attente", waiting(agent))
+    case .failed: return tr("Relance-le depuis son onglet")
     case .reminder:
-      let r = t.reminder
-      return (r?.kind == "prod" ? "En prod" : "Rappel") + (r.map { $0.text.isEmpty ? "" : " · " + $0.text } ?? "")
-    case .finished: return agent?.suite ?? "Tour terminé : à relire"
-    case .ciRed: return pr.map { "PR #\($0.number) · checks en échec" } ?? "Checks en échec"
+      guard let r = t.reminder else { return "" }
+      if r.kind == "prod" { return r.text.isEmpty ? tr("En prod") : tr("En prod · %@", r.text) }
+      return r.text.isEmpty ? r.when() : r.text
+    case .finished: return agent?.suite ?? tr("Tour terminé : à relire")
+    case .ciRed: return pr.map { tr("PR #%d · checks en échec", $0.number) } ?? tr("Checks en échec")
     case .merged:
-      return (pr.map { "PR #\($0.number) mergée" } ?? "PR mergée") + (t.notionStatus.isEmpty ? "" : " · Notion « \(t.notionStatus) »")
+      let merged = pr.map { tr("PR #%d mergée", $0.number) } ?? tr("PR mergée")
+      return t.notionStatus.isEmpty ? merged : tr("%@ · Notion « %@ »", merged, t.notionStatus)
     case nil:
-      if t.snoozed, let r = t.reminder { return "Rappel \(r.when())" + (r.text.isEmpty ? "" : " · " + r.text) }
+      if t.snoozed, let r = t.reminder { return r.text.isEmpty ? tr("Rappel %@", r.when()) : tr("Rappel %@ · %@", r.when(), r.text) }
       if let s = agent?.suite { return s }
-      if let pr { return "PR #\(pr.number) · " + prState(pr) }
+      if let pr { return tr("PR #%d · %@", pr.number, prState(pr)) }
       return t.notionStatus
     }
   }
 
   public static func prState(_ pr: PR) -> String {
-    if pr.state == "merged" { return "mergée" }
-    if pr.state == "closed" { return "fermée" }
-    if pr.draft == true { return "brouillon" }
+    if pr.state == "merged" { return tr("mergée") }
+    if pr.state == "closed" { return tr("fermée") }
+    if pr.draft == true { return tr("brouillon") }
     switch pr.checks {
-    case "fail": return "checks ✗"
-    case "pending": return "checks en cours"
-    case "pass": return pr.review == "approved" ? "checks ✓ · approuvée" : "checks ✓"
-    default: return "ouverte"
+    case "fail": return tr("checks ✗")
+    case "pending": return tr("checks en cours")
+    case "pass": return pr.review == "approved" ? tr("checks ✓ · approuvée") : tr("checks ✓")
+    default: return tr("ouverte")
     }
   }
 }

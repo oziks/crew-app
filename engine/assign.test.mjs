@@ -76,7 +76,7 @@ test("an assistant card assigns Alex, adopts a ticket from its Notion link, then
   assert.equal(started.name, "Exports");
   assert.deepEqual(engine.queue(started.id).map((i) => i.topic_id), [topic, adopted]);
   assert.equal(engine.events(started.id).find((e) => e.type === "user").data.text, "Un seul agent si même cause");
-  assert.match(engine.answered(assistant), /\(Alex a appliqué ta proposition « Même cause ».\)\n\(Pilote « Exports » lancé : agent \d+.\)/);
+  assert.match(engine.answered(assistant), /\(Alex applied your proposal "Même cause".\)\n\(Pilot "Exports" started: agent \d+.\)/);
 });
 
 test("a known ticket's link names its topic; a pilot needs a name, an instruction and tickets", () => {
@@ -131,13 +131,13 @@ test("a conversation begun under older rules gets today's once, with Alex's next
   const turn = async (id, text) => { const n = sent.length; engine.send(id, text); for (let i = 0; i < 100 && sent.length === n; i++) await new Promise((r) => setTimeout(r, 2)); };
   await turn(assistant, "bonjour");
   await turn(assistant, "et ensuite ?");
-  assert.equal(sent.filter((c) => c.includes("Tes consignes ont changé")).length, 0, "begun with today's rules: nothing more");
+  assert.equal(sent.filter((c) => c.includes("Your instructions changed")).length, 0, "begun with today's rules: nothing more");
 
   const old = engine.assistant(null, { fresh: true });
   db.prepare("UPDATE agent_events SET data = ? WHERE agent_id = ? AND type = 'context'").run(JSON.stringify({ text: "Tu ne changes jamais rien toi-même.\n\nMessage de Alex : " }), old);
   engine.emit(old, "user", { text: "salut" }); // its first turn, before today's rules
   await turn(old, "assigne-moi #1 et lance un pilote");
-  assert.match(sent.at(-1), /^\[Tes consignes ont changé[^\n]*\n\nTu es l'assistant de Alex[\s\S]*assign \(m'assigner[\s\S]*Message de Alex : assigne-moi #1 et lance un pilote$/);
+  assert.match(sent.at(-1), /^\[Your instructions changed[^\n]*\n\nYou are Alex's assistant[\s\S]*assign \(assign me[\s\S]*Message from Alex: assigne-moi #1 et lance un pilote$/);
   await turn(old, "merci");
   assert.equal(sent.at(-1), "merci", "said once");
   assert.equal(engine.events(old).filter((e) => e.type === "rules").length, 1);
@@ -145,7 +145,7 @@ test("a conversation begun under older rules gets today's once, with Alex's next
   const empty = engine.assistant(null, { fresh: true });
   db.prepare("UPDATE agent_events SET data = ? WHERE agent_id = ? AND type = 'context'").run(JSON.stringify({ text: "Tu ne changes jamais rien toi-même.\n\nMessage de Alex : " }), empty);
   await turn(empty, "assigne-moi #1");
-  assert.match(sent.at(-1), /^Tu es l'assistant de Alex[\s\S]*Message de Alex : assigne-moi #1$/, "an empty one made earlier starts with today's rules");
+  assert.match(sent.at(-1), /^You are Alex's assistant[\s\S]*Message from Alex: assigne-moi #1$/, "an empty one made earlier starts with today's rules");
 });
 
 test("Notion's refusals say what to change: the integration's Update content, or the base to share", async () => {

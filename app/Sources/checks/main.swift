@@ -23,6 +23,15 @@ func check(_ name: String, _ ok: Bool, _ got: @autoclosure () -> Any = "") {
   if !ok { failed += 1 }
 }
 
+// The checks read the French texts: French whatever the Mac's language; English is checked where it is set.
+L10n.language = "fr"
+L10n.language = "en"
+check("l10n: English gives a translation, the French text when it has none, and formats arguments",
+      InboxCore.tr("Rien ne t’attend.") == "Nothing waits for you." && InboxCore.tr("Texte sans traduction") == "Texte sans traduction"
+      && InboxCore.tr("#%d remis comme avant", 12) == "#12 restored")
+L10n.language = "fr"
+check("l10n: French gives the text itself", InboxCore.tr("Rien ne t’attend.") == "Rien ne t’attend.")
+
 // Log parsing
 let log = """
 2026-12-14T09:00:00.000Z assigned: Assigné à toi (Dev)
@@ -57,7 +66,7 @@ check("closed in Notion → done", next(Topic(id: 1, title: "t", unread: true, n
 let unread = next(Topic(id: 1, title: "t", unread: true, log: log))
 check("unread → Notion, headline of the last event", unread.action == .openNotion && unread.title == "Nouveau : statut : 🔨 Ongoing → 💻 In Code Review", unread.title)
 check("working agent → watch it", next(Topic(id: 1, title: "t", agents: [Agent(id: 2, kind: "fix", rank: 3)])).action == .goAgent(2))
-check("resumable agent → resume", next(Topic(id: 1, title: "t", agents: [Agent(id: 2, kind: "fix", rank: 1)])).button == "Reprendre dans l’IDE")
+check("resumable agent → resume", next(Topic(id: 1, title: "t", agents: [Agent(id: 2, kind: "fix", rank: 1)])).button == "Reprendre l’agent")
 check("nothing going on → analyse, never fix", next(Topic(id: 1, title: "t")).action == .analyse)
 check("closed ticket → reopen", next(Topic(id: 1, title: "t", state: "done", agents: [waiting])).action == .reopen)
 
@@ -172,7 +181,7 @@ let noisy: [TranscriptItem] = [.note(seq: 1, text: "Le moteur a redémarré"), .
 check("empty turns and repeated notes are left out", TranscriptItem.calm(noisy).map(\.id) == [1, 4, 5], TranscriptItem.calm(noisy).map(\.id))
 // An agent is named after the user's first message, else its kind and number
 check("an agent takes its label as name", AgentNames.display(9001, kind: "fix", label: "le lien expire quand ?", startedAt: nil) == "le lien expire quand ?")
-check("without one it reads its kind and number", AgentNames.display(9001, kind: "chat", label: nil, startedAt: nil) == "libre #9001")
+check("without one it reads its kind and number", AgentNames.display(9001, kind: "chat", label: nil, startedAt: nil) == "discussion #9001")
 
 // Three tool calls in a row fold into one block, two stay as rows; an allowed call is not drawn twice
 func tool(_ seq: Int, _ name: String = "Bash") -> TranscriptItem { .tool(seq: seq, id: "t\(seq)", name: name, summary: "ls", state: .ok, output: "") }
@@ -194,7 +203,7 @@ var keep = Transcript()
 keep.apply(EngineEvent(agentId: 1, seq: 1, type: "proposal", data: .object(["id": .string("k1"), "reason": .string("Retenir pour les prochains agents ?"),
   "actions": .array([.object(["topic_id": .number(0), "title": .string(""), "op": .string("remember"), "text": .string("Stack sur 55001"), "when": .string("agent:fix")])])])))
 check("a rule to keep reads who it goes to", keep.items.contains { if case .proposal(_, "k1", _, let a, nil) = $0 { return a.first?.label() == "Pour tes agents fix" && a.first?.text == "Stack sur 55001" }; return false }
-  && ProposedAction.scopeLabel("agent:chat") == "Pour tes agents libres" && ProposedAction.scopeLabel("global") == "Pour tous tes agents", keep.items)
+  && ProposedAction.scopeLabel("agent:chat") == "Pour tes agents de discussion" && ProposedAction.scopeLabel("global") == "Pour tous tes agents", keep.items)
 // The assistant assigns the user and starts a pilot in one card; applied, the pilot comes back as a link.
 var piloted = Transcript()
 piloted.apply(EngineEvent(agentId: 1, seq: 1, type: "proposal", data: .object(["id": .string("p1"), "reason": .string("Même cause"), "actions": .array([
@@ -239,6 +248,20 @@ var gone = Topic(id: 32, title: "Fini", state: "done"); gone.by = ["Zoé Roux"];
 let openNames = SearchQuery.suggestions(for: "people:", topics: [sacha, dev, gone])
 check("only open tickets count, people with none left are not offered", openNames.map(\.query) == ["people:sacha ", "people:alex "] && openNames.first?.hint == "Sacha Martin · 2 tickets en cours", openNames)
 
+// A context note's brief, by its opener: the engine's English prompts first, the French ones of older transcripts too.
+func contextNote(_ text: String) -> String? {
+  var t = Transcript()
+  t.apply(EngineEvent(agentId: 9, seq: 1, type: "context", data: .object(["text": .string(text)])))
+  if case .note(_, let n)? = t.items.first { return n }
+  return nil
+}
+let pilotNote = "Pilote : il a la file et ta consigne, il propose un plan avant de lancer"
+let crewNote = "Crew lit toute l’inbox et te propose des rangements, sans rien changer seul"
+check("context note: the pilot's and the assistant's briefs, in English and French",
+      contextNote("You are the pilot of a queue of Alex's tickets.") == pilotNote && contextNote("Tu es le pilote d'une file") == pilotNote
+      && contextNote("You are Alex's assistant on their inbox of Notion tickets.") == crewNote && contextNote("Tu es l'assistant de Alex") == crewNote
+      && contextNote("Fix the Notion ticket") != pilotNote && contextNote("Fix the Notion ticket") != crewNote,
+      [contextNote("You are the pilot of a queue of Alex's tickets."), contextNote("You are Alex's assistant on their inbox of Notion tickets.")])
 // Pilots: a child's report and the pilot's brief are set apart from the user's words; the queue's phases
 var pt = Transcript()
 pt.apply(EngineEvent(agentId: 9, seq: 1, type: "context", data: .object(["text": .string("Tu es le pilote d'une file")])))
@@ -287,7 +310,7 @@ check("an agent born since, never opened, is news", ScopeRules.reason(Topic(id: 
 let proposing = try! EngineEvent.decoder.decode([EngineAgent].self, from: Data(#"[{"id":7,"topic_id":13,"kind":"chat","status":"input","started_at":"x","last_seq":4,"pending":[],"proposals":[{"id":"p2","reason":"Créer link-pr"},{"id":"p1","reason":"Rappel lundi"}]}]"#.utf8))
 let proposal = ScopeRules.reason(Topic(id: 13, title: "d"), agents: proposing, seen: [7: 4])
 check("an agent's open card waits on Alex, said with its reason", proposal?.0 == .proposal
-  && ScopeRules.line(Topic(id: 13, title: "d"), reason: .proposal, agent: proposal?.1) == "2 en attente · Ticket : Rappel lundi", proposal as Any)
+  && ScopeRules.line(Topic(id: 13, title: "d"), reason: .proposal, agent: proposal?.1) == "Rappel lundi", proposal as Any)
 // Opening a ticket for a request lands on the agent asking: requests before cards, the oldest ask first
 let newer = ag(#"{"id":21,"topic_id":30,"kind":"fix","status":"input","started_at":"x","last_seq":3,"pending":["r2"],"pending_since":"2026-12-18T10:05:00.000Z"}"#)
 let older = ag(#"{"id":22,"topic_id":30,"kind":"chat","status":"input","started_at":"x","last_seq":3,"pending":["r3"],"pending_since":"2026-12-18T09:00:00.000Z"}"#)
@@ -388,7 +411,7 @@ check("browser tab: the tab kept from last time is looked up by its id", tabScri
 check("browser tab: no tab kept yet, a new one is made", BrowserTab.script(url: "https://x.test", tabId: nil).contains("is \"\" then"), "")
 
 let fixCard = [ProposedAction(topicId: 147, title: "add() soustrait", op: "fix", when: nil, text: "Inclure le libellé du chip")]
-check("fix card: it says it launches the fix, a ticket move", ProposedAction.headline(fixCard) == "Lancer la correction sur #147 add() soustrait" && ProposedAction.kind(fixCard) == .ticket,
+check("fix card: it says it launches the fix, a ticket move", ProposedAction.headline(fixCard) == "Lancer le fix sur #147 add() soustrait" && ProposedAction.kind(fixCard) == .ticket,
       ProposedAction.headline(fixCard) ?? "nil")
 
 let verifyCard = [ProposedAction(topicId: 147, title: "", op: "verify", when: nil, text: "Ouvre /campaigns\nClique « Enregistrer »")]
@@ -479,7 +502,7 @@ check("login card: names the site, a permission in blue, Me connecter", Proposed
 check("login card: the host from its URL when the engine gave no title",
       ProposedAction.headline([ProposedAction(topicId: 1, title: "", op: "login", text: "https://crm.example.org/signin")]) == "Connexion requise sur crm.example.org", "")
 let loggedCard = [ProposedAction(topicId: 147, title: "app.example.com", op: "logged", text: "https://app.example.com/login")]
-check("logged card: says what to do in the window, C'est fait", ProposedAction.headline(loggedCard) == "Connecte-toi dans la fenêtre Chrome, puis clique C’est fait"
+check("logged card: says what to do in the window, then confirm", ProposedAction.headline(loggedCard) == "Connecte-toi dans la fenêtre Chrome, puis confirme la connexion"
       && ProposedAction.kind(loggedCard) == .permission && loggedCard[0].label() == "C’est fait", ProposedAction.headline(loggedCard) ?? "nil")
 let autonomyCard = [ProposedAction(topicId: 147, title: "app.example.com", op: "autonomy", text: "app.example.com : cliquer sur Enregistrer")]
 check("autonomy card: asks for that exact site, a permission", ProposedAction.headline(autonomyCard) == "Agir en autonomie sur app.example.com ?"
@@ -636,7 +659,7 @@ let modelsJSON = """
 """
 let modelUses = (try? AgentModels.decode(Data(modelsJSON.utf8))) ?? []
 check("models: the nine uses decoded, in the engine's order, named for Alex", modelUses.map(\.label)
-      == ["Assistant Crew", "Fix", "Analyse", "Agent libre", "Pilote", "Découpage en tickets", "Résumés de tickets", "Sous-agents", "Sous-agents renforcés"], modelUses.map(\.label))
+      == ["Assistant Crew", "Fix", "Analyse", "Discussion", "Pilote", "Découpage en tickets", "Résumés de tickets", "Sous-agents", "Sous-agents renforcés"], modelUses.map(\.label))
 if modelUses.count == 9 {
   let (assistant, fix, chat) = (modelUses[0], modelUses[1], modelUses[3])
   check("models: a use as by default says so, one Alex set does not", assistant.detail == "Tes conversations avec Crew, ⌘J · par défaut"
@@ -660,14 +683,14 @@ func whereIs(_ status: String, pending: Int = 0, proposal: String? = nil, unread
              turn: AgentTurn? = whereTrio, suite: String? = nil, ci: Int? = nil) -> AgentWhere {
   AgentWhere.of(status: status, pending: pending, proposal: proposal, unread: unread, activity: activity, turn: turn, suite: suite, ciPR: ci)
 }
-check("where: at rest, its Suite in its words", whereIs("input") == AgentWhere(head: "Au repos", detail: "Suite : ton go pour pousser et ouvrir la PR", tone: .rest), whereIs("input"))
-check("where: a finished turn not read says so", whereIs("input", unread: true).head == "A fini" && whereIs("input", unread: true).tone == .finished)
+check("where: at rest, its Suite in its words", whereIs("input") == AgentWhere(head: "En pause", detail: "Suite : ton go pour pousser et ouvrir la PR", tone: .rest), whereIs("input"))
+check("where: a finished turn not read says so", whereIs("input", unread: true).head == "Fini" && whereIs("input", unread: true).tone == .finished)
 check("where: waiting on CI Crew watches, before its Suite", whereIs("input", ci: 24230) == AgentWhere(head: "Attend la CI", detail: "Crew surveille #24230 et le réveille quand elle finit.", tone: .ci))
-check("where: a permission to give comes first, even mid-turn", whereIs("working", pending: 1, activity: "Lit le code…").head == "T’attend"
+check("where: a permission to give comes first, even mid-turn", whereIs("working", pending: 1, activity: "Lit le code…").head == "Attend ton ok"
       && whereIs("working", pending: 2).detail == "2 autorisations à donner.")
 check("where: working, what it does now", whereIs("working", activity: "Exécute une commande…").detail == "Exécute une commande…"
       && whereIs("working", ci: 1).head == "Travaille")
-check("where: a card at rest is a proposal, not the CI", whereIs("input", proposal: "Passer en terminé", ci: 3) == AgentWhere(head: "Te propose", detail: "Passer en terminé", tone: .waits))
+check("where: a card at rest is a proposal, not the CI", whereIs("input", proposal: "Passer en terminé", ci: 3) == AgentWhere(head: "Attend ton ok", detail: "Passer en terminé", tone: .waits))
 check("where: no trio, the engine's Suite, else nothing", whereIs("input", turn: nil, suite: "je relance").detail == "Suite : je relance"
       && whereIs("input", turn: nil).detail == nil)
 check("where: ended and failed", whereIs("ended").head == "Terminé" && whereIs("ended").detail == "Fait : cellules en liens" && whereIs("failed").tone == .failed)
@@ -684,19 +707,23 @@ check("menu bar: the crow alone, one dot while something waits on Alex, ! while 
       MenuBarState.mark(waiting: 0, connected: true) == .calm && MenuBarState.mark(waiting: 3, connected: true) == .waiting
       && MenuBarState.mark(waiting: 3, connected: false) == .down, "")
 check("menu bar: the tooltip says what waits and what works, the engine down first",
-      MenuBarState.tooltip(waiting: 3, working: 5, connected: true) == "Crew · 3 t’attendent · 5 au travail"
+      MenuBarState.tooltip(waiting: 3, working: 5, connected: true) == "Crew · 3 t’attendent · 5 travaillent"
       && MenuBarState.tooltip(waiting: 1, working: 0, connected: false) == "Crew · moteur arrêté · 1 t’attend"
       && MenuBarState.tooltip(waiting: 0, working: 0, connected: true) == "Crew · rien en cours", "")
 check("menu bar: Crew leaves the Dock once its window is closed, comes back with it",
       !MenuBarState.inDock(visibleWindows: 0) && MenuBarState.inDock(visibleWindows: 1), "")
 
 let act = { (op: String) in ProposedAction(topicId: 165, title: "", op: op) }
-check("card button: the intent, not Appliquer (Clore le ticket, Passer en « Review », Clore les 2 tickets, a mix stays Appliquer)",
+check("card button: a verb and its object (Clore le ticket, Lancer le fix, Clore les 2 tickets, a mix: Appliquer les 2 actions)",
       ProposedAction.verb([act("done")]) == "Clore le ticket"
       && ProposedAction.verb([ProposedAction(topicId: 165, title: "", op: "notion_status", text: "Review")]) == "Passer en « Review »"
       && ProposedAction.verb([act("done"), ProposedAction(topicId: 166, title: "", op: "done")]) == "Clore les 2 tickets"
-      && ProposedAction.verb([act("done"), act("remind")]) == "Appliquer"
-      && ProposedAction.verb([act("autonomy")]) == "Autoriser", "")
+      && ProposedAction.verb([act("done"), act("remind")]) == "Appliquer les 2 actions"
+      && ProposedAction.verb([act("fix")]) == "Lancer le fix" && ProposedAction.verb([act("next")]) == "Continuer"
+      && ProposedAction.verb([act("autonomy")]) == "Autoriser sur ce site", "")
+let cardOps = ["done", "doing", "todo", "ignored", "remind", "unremind", "analyse", "build", "fix", "verify", "fixci", "remember", "next", "login", "logged", "autonomy", "assign", "pilot"]
+let bareVerbs = cardOps.filter { $0 != "next" && ProposedAction.verb([act($0)]).split(separator: " ").count < 2 }
+check("card button: every op's button says what it acts on, never a lone verb (Continuer resumes the agent on its own step)", bareVerbs.isEmpty, bareVerbs.map { ($0, ProposedAction.verb([act($0)])) })
 
 // Network view: the graph from the inbox and the engine's agents, its layout, the live events as lights.
 let netAgents = try! EngineEvent.decoder.decode([EngineAgent].self, from: Data(#"[{"id":7,"topic_id":null,"kind":"pilot","status":"working","started_at":"x","last_seq":1,"pending":[],"parent_id":null,"pilot":{"name":"Fixes","query":null,"parallel":2,"paused":false,"total":2,"done":0}},{"id":8,"topic_id":165,"kind":"fix","status":"input","started_at":"x","cwd":"/Users/m/Projects/worktree/ticket-165","last_seq":2,"pending":[],"parent_id":7},{"id":9,"topic_id":null,"kind":"assistant","status":"idle","started_at":"x","cwd":"/Users/m/.notion-inbox/assistant","last_seq":2,"pending":[]},{"id":10,"topic_id":12,"kind":"fix","status":"ended","started_at":"x","last_seq":2,"pending":[]}]"#.utf8))
@@ -851,5 +878,150 @@ let w2 = rt("en attente de Camille pour les exemples")
 check("wait: no date, the next working day at 10", w2?.kind == "wait" && w2?.text == "Camille pour les exemples" && w2?.due != nil && !paris.isDateInWeekend(w2!.due!), w2 as Any)
 check("wait: the preview says who and when", w2?.preview(now: thu).hasPrefix("J’attends Camille pour les exemples · relance ") == true, w2?.preview(now: thu) ?? "nil")
 check("a plain reminder is not a wait", rt("demain relancer Sacha")?.kind == "date")
+
+// The end-of-turn block in English (agents' language "en"), and either set whatever the setting.
+let enTrio = TurnSummary.parse("PR opened.\n\n**Done**: PR #24301 opened, tests green\n**In progress**: CI (Crew is watching)\n**Next**: I'll follow the CI to green\n")
+check("summary trio: the English labels", enTrio == TurnSummary(body: "PR opened.", done: "PR #24301 opened, tests green", running: "CI (Crew is watching)", next: "I'll follow the CI to green"),
+      enTrio as Any)
+check("summary trio: English without bold, any case, list markers", TurnSummary.parse("done: nothing\n- in progress : nothing\nNEXT :** propose the fixci card")?.next == "propose the fixci card")
+check("summary trio: English bold around the colon", TurnSummary.parse("**Done:** a\n**In progress:** b\n**Next:** c")?.running == "b")
+check("summary trio: a mixed block still reads", TurnSummary.parse("**Done**: a\n**En cours** : b\n**Next**: c")?.next == "c")
+check("summary trio: English, in that order only", TurnSummary.parse("**Done**: a\n**Next**: c\n**In progress**: b") == nil)
+check("summary trio: Doneness is not Done", TurnSummary.parse("Doneness: a\n**In progress**: b\n**Next**: c") == nil)
+
+// MARK: l10n: the English UI
+// Every tr("…") literal of the apps has its English entry (L10nEnglish.swift), with the same placeholders; none is
+// built by interpolation (it would never match a key). Read from the sources: the table is the lines `"fr": "en",`.
+let l10nSources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+func l10nLiterals(_ pattern: String, in text: String) -> [String] {
+  let re = try! NSRegularExpression(pattern: pattern)
+  return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } }
+}
+let l10nTableText = (try? String(contentsOf: l10nSources.appendingPathComponent("InboxCore/L10nEnglish.swift"), encoding: .utf8)) ?? ""
+var l10nTable: [String: String] = [:]
+var l10nDuplicates: [String] = []
+for line in l10nTableText.split(separator: "\n") {
+  let kv = l10nLiterals(#"^\s*"((?:[^"\\]|\\.)*)": ""#, in: String(line))
+  guard let key = kv.first else { continue }
+  if l10nTable[key] != nil { l10nDuplicates.append(key) }
+  l10nTable[key] = l10nLiterals(#"": "((?:[^"\\]|\\.)*)",?\s*$"#, in: String(line)).first ?? ""
+}
+var l10nKeys: [String: String] = [:] // key → the file it is in
+for case let file as URL in FileManager.default.enumerator(at: l10nSources, includingPropertiesForKeys: nil)!
+where file.pathExtension == "swift" && !file.path.contains("/checks/") && file.lastPathComponent != "L10nEnglish.swift" {
+  let code = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n")
+    .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+  for key in l10nLiterals(#"\btr\("((?:[^"\\]|\\.)*)""#, in: code) { l10nKeys[key] = file.lastPathComponent }
+}
+func l10nPlaceholders(_ s: String) -> [String] {
+  l10nLiterals(#"%(?:\d+\$)?([-+ 0#]*\d*(?:\.\d+)?l{0,2}[@dfsu]|%)"#, in: s).filter { $0 != "%" }
+    .map { $0.replacingOccurrences(of: #"^[-+ 0#]*\d*(\.\d+)?"#, with: "", options: .regularExpression) }
+}
+let l10nMissing = l10nKeys.keys.filter { l10nTable[$0] == nil }.sorted().map { "\(l10nKeys[$0]!): \($0)" }
+check("l10n: every tr(\"…\") of the apps has an English entry", !l10nKeys.isEmpty && l10nMissing.isEmpty, "\(l10nMissing.count) missing:\n  " + l10nMissing.joined(separator: "\n  "))
+let l10nInterpolated = l10nKeys.keys.filter { $0.contains("\\(") }.sorted()
+check("l10n: no tr() key is interpolated (format placeholders instead)", l10nInterpolated.isEmpty, l10nInterpolated)
+check("l10n: no key twice in the English table", l10nDuplicates.isEmpty, l10nDuplicates)
+let l10nBadArgs = l10nTable.filter { l10nPlaceholders($0.key).sorted() != l10nPlaceholders($0.value).sorted() }.keys.sorted()
+check("l10n: each translation keeps its text's placeholders", l10nBadArgs.isEmpty, l10nBadArgs)
+
+
+// The texts in English: actions, a toast, the settings' titles; their ids stay French.
+L10n.language = "en"
+let enActions = TicketActions.of(open, inIDE: true)
+check("l10n en: a ticket's actions in English", enActions.contains { $0.label == "Fix" && $0.op == .fix }
+      && enActions.contains { $0.label == "Open in Notion" } && enActions.contains { $0.label == "Mark all read" }, enActions.map(\.label))
+check("l10n en: the done toast", enActions.first { $0.op == .status("done") }?.done == "→ Done", enActions.first { $0.op == .status("done") }?.done ?? "nil")
+check("l10n en: a settings page shown in English, found in both languages, its id kept",
+      InboxCore.tr(SettingsMap.pages[2].title) == "Memory and permissions" && SettingsMap.pages(matching: "permissions").map(\.title).contains("Mémoire et autorisations")
+      && SettingsMap.pages(matching: "langue").map(\.title) == ["Général"] && SettingsMap.pages(matching: "language").map(\.title) == ["Général"]
+      && SettingsMap.places.contains { $0.title == "Memory and permissions" && $0.target == .settings("Mémoire et autorisations") },
+      SettingsMap.pages(matching: "language").map(\.title))
+check("l10n en: dates follow the language", L10n.locale.identifier == "en_US" && Clock.ago(Date(timeIntervalSinceNow: -180)) == "3 min")
+L10n.language = "fr"
+check("l10n fr: back to French", TicketActions.of(open, inIDE: true).contains { $0.label == "Corriger" } && L10n.locale.identifier == "fr_FR")
+
+// MARK: one vocabulary: a board section and its filter name one reason the same way, in both languages
+func vocabulary() -> [String] {
+  var bad: [String] = []
+  for w in BallWhy.allCases where w.label.isEmpty || w.plural.isEmpty { bad.append("empty \(w)") }
+  for r in WaitReason.allCases where r.group != r.why.plural { bad.append("group \(r)") }
+  if Ball.waiting.title != BallWhy.waitingOn.label || Ball.agent.title != BallWhy.working.label { bad.append("ball titles") }
+  let states: [AgentState] = [.needsOk, .question, .working, .preparing, .finished, .failed, .paused, .ended, .open]
+  for st in states {
+    let l = st.label.lowercased()
+    if l.isEmpty || l.contains("non lu") || l.contains("unread") { bad.append("state \(st): \(st.label)") }
+  }
+  for k in ["fix", "analyse", "pilot", "chat"] where states.contains(where: { $0.label.contains(AgentKind.label(k)) }) { bad.append("kind in a state: \(k)") }
+  return bad
+}
+let boardPairs = [(BallWhy.request, "Autorisation à donner", "Autorisations"), (.question, "Question pour toi", "Questions"),
+                  (.proposal, "Proposition à valider", "Propositions"), (.finished, "Agent a fini", "Agents ayant fini"),
+                  (.working, "Agent en cours", "Agents en cours"), (.waitingOn, "En attente de quelqu’un", "En attente de quelqu’un")]
+check("vocabulary fr: each section and its filter from one source, none says unread", vocabulary().isEmpty
+      && boardPairs.allSatisfy { $0.0.label == $0.1 && $0.0.plural == $0.2 } && Ball.ship.title == "À merger / en prod", vocabulary())
+check("vocabulary fr: agent states and kinds", AgentState.needsOk.label == "attend ton ok" && AgentState.paused.label == "en pause"
+      && AgentState.finished.label == "fini" && AgentKind.label("chat") == "discussion" && AgentState.of(status: "input").quiet)
+let askingAgents = try! EngineEvent.decoder.decode([EngineAgent].self, from: Data(#"[{"id":5,"topic_id":40,"kind":"fix","status":"input","started_at":"x","last_seq":3,"pending":[],"suite":"ton go sur le plan ?"}]"#.utf8))
+check("a row's line does not repeat its section", BallRules.line(Topic(id: 40, title: "q"), why: .question, agents: askingAgents) == "ton go sur le plan ?"
+      && AgentState.of(askingAgents[0], seen: 0) == .question, BallRules.line(Topic(id: 40, title: "q"), why: .question, agents: askingAgents))
+L10n.language = "en"
+check("l10n en: a browser step quotes in English, « » stays French",
+      Transcript.requestHeadline("mcp__browser__browser_type", .object(["text": .string("Save")])).contains("“Save”"),
+      Transcript.requestHeadline("mcp__browser__browser_type", .object(["text": .string("Save")])))
+let enPairs = [(BallWhy.request, "Needs your permission", "Permissions"), (.question, "Question for you", "Questions"),
+               (.proposal, "Proposal to review", "Proposals"), (.finished, "Agent finished", "Finished"), (.working, "Agent working", "Agents working"),
+               (.waitingOn, "Waiting on someone", "Waiting on someone")]
+check("vocabulary en: the same pairs, none says unread", vocabulary().isEmpty && enPairs.allSatisfy { $0.0.label == $0.1 && $0.0.plural == $0.2 }
+      && Ball.ship.title == "To merge / release" && AgentState.needsOk.label == "needs your ok" && AgentKind.label("chat") == "chat"
+      && ProposedAction.verb([act("next")]) == "Continue" && ProposedAction.verb([act("fix")]) == "Start the fix"
+      && ProposedAction.verb([act("done"), act("remind")]) == "Apply 2 actions" && InboxCore.tr("Ignorer") == "Dismiss",
+      vocabulary() + enPairs.map { "\($0.0.label) / \($0.0.plural)" })
+L10n.language = "fr"
+
+// MARK: reminders typed in English, whatever the UI language (ReminderText), on Thursday 17/12/2026 15:00
+check("en: tomorrow at an hour, am", rt("tomorrow 10am run the backfill") == ReminderText(kind: "date", due: at(18, 10), text: "Run the backfill"), rt("tomorrow 10am run the backfill") as Any)
+check("en: tomorrow at 10", rt("tomorrow at 10 check the logs") == ReminderText(kind: "date", due: at(18, 10), text: "Check the logs"), rt("tomorrow at 10 check the logs") as Any)
+check("en: a weekday is the next one", rt("monday check the logs")?.due == at(21, 10) && rt("on friday at 2pm demo")?.due == at(18, 14), rt("on friday at 2pm demo") as Any)
+check("en: next week, its Monday at 10", rt("next week clean up the flags") == ReminderText(kind: "date", due: at(21, 10), text: "Clean up the flags"), rt("next week clean up the flags") as Any)
+check("en: in days, in hours", rt("in 3 days follow up")?.due == at(20, 15) && rt("in 2 hours check the drift")?.due == at(17, 17) && rt("in an hour ping")?.due == at(17, 16),
+      (rt("in 3 days follow up") as Any, rt("in 2 hours check the drift") as Any))
+check("en: the time formats", rt("10:30pm deploy")?.due == at(17, 22, 30) && rt("14:00 sync")?.due == at(18, 14) && rt("tomorrow 12am x")?.due == at(18, 0)
+      && rt("tomorrow 9 pm x")?.due == at(18, 21), (rt("10:30pm deploy") as Any, rt("14:00 sync") as Any))
+check("en: on release, in prod, when in production: the prod kind", rt("on release: run the backfill") == ReminderText(kind: "prod", due: nil, text: "Run the backfill")
+      && rt("run the backfill in prod") == ReminderText(kind: "prod", due: nil, text: "Run the backfill")
+      && rt("check the export when in production") == ReminderText(kind: "prod", due: nil, text: "Check the export")
+      && rt("once it's released close it")?.kind == "prod", rt("check the export when in production") as Any)
+check("en: the release notes are not a release", rt("read the release notes tomorrow")?.kind == "date", rt("read the release notes tomorrow") as Any)
+let we1 = rt("waiting for Sam on the examples")
+check("en: waiting for someone, the next working day at 10", we1?.kind == "wait" && we1?.text == "Sam on the examples" && we1?.due == at(18, 10), we1 as Any)
+let we2 = rt("waiting for Robin, follow up thursday")
+check("en: waiting, the follow-up day", we2?.kind == "wait" && we2?.text == "Robin" && we2?.due == at(24, 10), we2 as Any)
+check("en: the asking words go", rt("remind me to run the backfill tomorrow")?.text == "Run the backfill", rt("remind me to run the backfill tomorrow") as Any)
+check("en: a date follows the UI's order unless the numbers say", ReminderText.parse("12/22 at 11am close", now: thu, calendar: paris, monthFirst: true)?.due == at(22, 11)
+      && ReminderText.parse("22/12 close", now: thu, calendar: paris, monthFirst: true)?.due == at(22, 10)
+      && ReminderText.parse("03/01 x", now: thu, calendar: paris, monthFirst: true)?.due == at(1, 10, month: 3, year: 2027)
+      && rt("03/01 x")?.due == at(3, 10, month: 1, year: 2027))
+check("fr still: next week and the day after tomorrow", rt("la semaine prochaine ranger")?.due == at(21, 10) && rt("après-demain 9h point")?.due == at(19, 9))
+L10n.language = "en"
+check("en: the preview in English", we1?.preview(now: thu).hasPrefix("Waiting for Sam on the examples · follow up ") == true
+      && rt("on release: run the backfill")?.preview(now: thu) == "When it’s in production · Run the backfill", we1?.preview(now: thu) ?? "nil")
+let iso = ISO8601DateFormatter()
+func again(_ r: Reminder) -> ReminderText? { ReminderText.parse(ReminderText.line(r, now: thu, calendar: paris), now: thu, calendar: paris) }
+let soon = Reminder(kind: "date", dueAt: iso.string(from: at(21, 10)), text: "Check"), far = Reminder(kind: "date", dueAt: iso.string(from: at(30, 9, 30)), text: "")
+let waitOn = Reminder(kind: "wait", dueAt: iso.string(from: at(18, 10)), text: "Sam")
+check("en: a reminder's line, to change it, reads back the same", ReminderText.line(soon, now: thu, calendar: paris) == "monday 10:00: Check" && again(soon)?.due == at(21, 10)
+      && ReminderText.line(far, now: thu, calendar: paris) == "12/30 at 09:30" && again(far)?.due == at(30, 9, 30)
+      && ReminderText.line(waitOn, now: thu, calendar: paris) == "waiting for Sam, follow up tomorrow 10:00" && again(waitOn) == ReminderText(kind: "wait", due: at(18, 10), text: "Sam")
+      && again(Reminder(kind: "prod", text: "Run it")) == ReminderText(kind: "prod", due: nil, text: "Run it"),
+      (ReminderText.line(soon, now: thu, calendar: paris), ReminderText.line(far, now: thu, calendar: paris), ReminderText.line(waitOn, now: thu, calendar: paris)))
+let enLog = Entry.parse("2026-12-15T10:00:00.000Z comment: Comment on your ticket: Léa : still broken\n2026-12-15T11:00:00.000Z status: Status of your ticket, Lifecycle: Ongoing → Review")
+check("en: the engine's English journal lines read as the French ones", enLog[0].headline == "Comment on your ticket" && enLog[0].body == "Léa : still broken"
+      && enLog[1].headline == "Status: Ongoing → Review", enLog.map(\.headline))
+L10n.language = "fr"
+check("fr: a reminder's line, to change it, reads back the same", ReminderText.line(soon, now: thu, calendar: paris) == "lundi 10:00 : Check" && again(soon)?.due == at(21, 10)
+      && ReminderText.line(far, now: thu, calendar: paris) == "30/12 à 09:30" && again(far)?.due == at(30, 9, 30)
+      && again(waitOn) == ReminderText(kind: "wait", due: at(18, 10), text: "Sam"),
+      (ReminderText.line(soon, now: thu, calendar: paris), ReminderText.line(far, now: thu, calendar: paris), ReminderText.line(waitOn, now: thu, calendar: paris)))
 
 exit(failed == 0 ? 0 : 1)

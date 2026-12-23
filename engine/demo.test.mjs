@@ -91,7 +91,7 @@ test("a scripted red CI goes through the real PR watch to the ticket's agent", a
   world.bind(createPrWatch({ db, read: world.read, onRed: (pr) => engine.ciRed(pr) }));
   await world.github({ url, statusCheckRollup: [{ conclusion: "FAILURE" }], headRefOid: "bbb" });
   await until(() => engine.events(id).filter((e) => e.type === "result").length === 2);
-  assert.match(engine.events(id).find((e) => e.data.from === "crew").data.text, /La CI de #12 est rouge sur bbb/);
+  assert.match(engine.events(id).find((e) => e.data.from === "crew").data.text, /The CI of #12 is red on bbb/);
   assert.equal(db.prepare("SELECT checks FROM prs WHERE url = ?").get(url).checks, "fail");
 });
 

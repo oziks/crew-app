@@ -24,21 +24,21 @@ public struct PRRow: View {
           Text(pr.title ?? repo).font(.system(size: 12.5)).foregroundStyle(Ink.text).lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
           if pr.loop == true {
-            LiveDot(color: Ink.cyan, live: true).help("Suivie en direct" + (pr.loopEvent.map { " · dernier événement : \($0)" } ?? ""))
+            LiveDot(color: Ink.cyan, live: true).help(pr.loopEvent.map { tr("Suivie en direct · dernier événement : %@", $0) } ?? tr("Suivie en direct"))
           }
         }
         HStack(spacing: 6) {
           if let s = pr.stateLabel { Text(s).foregroundStyle(Ink.muted) }
           if pr.state == "open" {
             switch pr.checks {
-            case "fail": dot; Text("checks en échec").foregroundStyle(Ink.red)
-            case "pending": dot; Text("checks en cours").foregroundStyle(Ink.muted)
-            case "pass": dot; Text("checks ✓").foregroundStyle(Ink.muted)
+            case "fail": dot; Text(tr("checks en échec")).foregroundStyle(Ink.red)
+            case "pending": dot; Text(tr("checks en cours")).foregroundStyle(Ink.muted)
+            case "pass": dot; Text(tr("checks ✓")).foregroundStyle(Ink.muted)
             default: EmptyView()
             }
             if let r = pr.reviewLabel { dot; Text(r).foregroundStyle(pr.review == "changes" ? Ink.amber : Ink.muted) }
           }
-          if pr.loop == true { dot; Text("suivie").foregroundStyle(Ink.muted) }
+          if pr.loop == true { dot; Text(tr("suivie")).foregroundStyle(Ink.muted) }
         }
         .font(.system(size: 11.5))
         .padding(.leading, 22)
@@ -85,7 +85,7 @@ public struct NoPRRow: View {
     VStack(alignment: .leading, spacing: 3) {
       HStack(spacing: 8) {
         Image(systemName: "arrow.triangle.pull").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint).frame(width: 14)
-        Text("Pas encore de PR").font(.system(size: 12.5)).foregroundStyle(Ink.text).lineLimit(1)
+        Text(tr("Pas encore de PR")).font(.system(size: 12.5)).foregroundStyle(Ink.text).lineLimit(1)
       }
       if let detail {
         Text(detail).font(.system(size: 11.5)).foregroundStyle(Ink.muted).lineLimit(1).truncationMode(.middle).padding(.leading, 22)

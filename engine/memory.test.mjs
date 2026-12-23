@@ -53,6 +53,9 @@ test("a rule said in passing is offered, a question or a plain message is not", 
   assert.equal(instructionIn("ne touche plus au statut Notion"), "ne touche plus au statut Notion");
   assert.equal(instructionIn("tu peux toujours relancer la CI ?"), null);
   assert.equal(instructionIn("go"), null);
+  assert.equal(instructionIn("From now on run the stack on 55001 before screenshots"), "From now on run the stack on 55001 before screenshots", "in English too");
+  assert.equal(instructionIn("don't touch the Notion status anymore"), "don't touch the Notion status anymore");
+  assert.equal(instructionIn("can you always rerun the CI?"), null, "a question is no rule, in either language");
   assert.equal(instructionIn("corrige le test et pousse"), null);
   assert.equal(scopeFor("fix"), "agent:fix");
   assert.equal(scopeFor("pilot"), "global");

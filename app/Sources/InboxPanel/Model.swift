@@ -11,11 +11,11 @@ enum Tab: String, CaseIterable, Identifiable {
   var id: String { rawValue }
   var label: String {
     switch self {
-    case .all: return "Tout"
-    case .you: return "À toi"
-    case .todo: return "À faire"
-    case .doing: return "En cours"
-    case .agents: return "Agents"
+    case .all: return tr("Tout")
+    case .you: return tr("À toi")
+    case .todo: return tr("À faire")
+    case .doing: return tr("En cours")
+    case .agents: return tr("Agents")
     }
   }
 }
@@ -151,7 +151,7 @@ final class Model: ObservableObject {
     }
     if !query.isEmpty {
       let rest = vis.filter { balls[$0.id] == nil }
-      if !rest.isEmpty { out.append(ListSection(id: "rest", label: "Clos ou dans un pilote", items: rest)) }
+      if !rest.isEmpty { out.append(ListSection(id: "rest", label: tr("Clos ou dans un pilote"), items: rest)) }
     }
     return out
   }
@@ -195,7 +195,7 @@ final class Model: ObservableObject {
       let r = await runner.script(["json"])
       loading = false
       guard r.status == 0 else {
-        loadError = "ticket-action.sh json a échoué (\(r.status))"
+        loadError = tr("ticket-action.sh json a échoué (%d)", Int(r.status))
         return
       }
       do {
@@ -207,7 +207,7 @@ final class Model: ObservableObject {
         pollMinutes = feed.pollMinutes
         loadError = nil
       } catch {
-        loadError = "Feed illisible : \(error.localizedDescription)"
+        loadError = tr("Feed illisible : %@", error.localizedDescription)
       }
     }
   }
@@ -284,10 +284,10 @@ final class Model: ObservableObject {
   private func run(_ action: NextStep.Action, _ t: Topic) {
     switch action {
     case .goAgent(let id): inIDE(t, "agent", agent: id, request: NextStep.answers(t, agent: id))
-    case .done: change(t, "done", "→ Terminé")
+    case .done: change(t, "done", tr("→ Terminé"))
     case .openNotion: openNotion(t)
     case .analyse: inIDE(t, "analyse")
-    case .reopen: change(t, "triaged", "rouvert → À faire")
+    case .reopen: change(t, "triaged", tr("rouvert → À faire"))
     }
   }
 
@@ -333,7 +333,7 @@ final class Model: ObservableObject {
   // The ticket's page, opened by macOS itself (the app's Notion, else the browser): `ticket-action.sh open` goes
   // through `rex open`, which needs a Rex terminal and does nothing from here. Opening it marks it read, as there.
   private func openNotion(_ t: Topic) {
-    guard let url = URL(string: t.url), !t.url.isEmpty else { flash("#\(t.id) n’a pas d’URL Notion"); return }
+    guard let url = URL(string: t.url), !t.url.isEmpty else { flash(tr("#%d n’a pas d’URL Notion", t.id)); return }
     menuOpen = false
     hide()
     NSWorkspace.shared.open(url)
@@ -350,7 +350,7 @@ final class Model: ObservableObject {
 
   func pilot() {
     guard !query.trimmingCharacters(in: .whitespaces).isEmpty, queueable > 0 else {
-      flash("Filtre d’abord les tickets à dépiler (ex. by:sacha is:open)"); return
+      flash(tr("Filtre d’abord les tickets à dépiler (ex. by:sacha is:open)")); return
     }
     var c = URLComponents(string: "inbox-ide://pilot")!
     c.queryItems = [URLQueryItem(name: "query", value: query.trimmingCharacters(in: .whitespaces))]
@@ -358,7 +358,7 @@ final class Model: ObservableObject {
     hide()
     if let u = c.url, NSWorkspace.shared.open(u) { return }
     show()
-    flash("Crew introuvable : lance app/build.sh")
+    flash(tr("Crew introuvable : lance app/build.sh"))
   }
 
   // "Nouveau ticket" (⌘N): the IDE's sheet, where a title makes one ticket and a pasted text goes to a drafting agent.
@@ -367,7 +367,7 @@ final class Model: ObservableObject {
     hide()
     if let u = URL(string: "inbox-ide://new-ticket"), NSWorkspace.shared.open(u) { return }
     show()
-    flash("Crew introuvable : lance app/build.sh")
+    flash(tr("Crew introuvable : lance app/build.sh"))
   }
 
   // Hands the ticket to the IDE (launched if needed), which opens its agent or starts one: the panel steps aside at once.
@@ -377,7 +377,7 @@ final class Model: ObservableObject {
     hide()
     if let u = URL(string: InboxLinks.ide(topic: t.id, action, agent: agent, request: request)), NSWorkspace.shared.open(u) { return }
     show()
-    flash("Crew introuvable : lance app/build.sh")
+    flash(tr("Crew introuvable : lance app/build.sh"))
   }
 
 
@@ -403,7 +403,7 @@ final class Model: ObservableObject {
     flash("#\(t.id) \(label)")
     Task {
       let r = await runner.script([action, "\(t.id)"])
-      if r.status != 0 { flash("#\(t.id) \(action) a échoué : voir ~/.notion-inbox/pane.log") }
+      if r.status != 0 { flash(tr("#%d %@ a échoué : voir ~/.notion-inbox/pane.log", t.id, action)) }
       refresh()
     }
   }
@@ -419,7 +419,7 @@ final class Model: ObservableObject {
         }
       }
     }
-    flash("\(n) ticket\(n > 1 ? "s" : "") marqué\(n > 1 ? "s" : "") lu\(n > 1 ? "s" : "")")
+    flash(n > 1 ? tr("%d tickets marqués lus", n) : tr("%d ticket marqué lu", n))
     Task {
       _ = await runner.script(["seen-all"])
       refresh()

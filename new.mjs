@@ -4,6 +4,7 @@
 // CLI: node new.mjs dbs | adopt URL | create DB_ID TITLE → prints "#<topic> <title>" (or the error on stderr).
 import { notionStatus, snapshot, title as pageTitle } from "./detect.mjs";
 import { recordTopic, seedPage, syncTopicStatus, topicOfPage } from "./notion.mjs";
+import { ui } from "./engine/texts.mjs";
 
 // The page id of a Notion URL (or a bare id): the peeked page (?p=) if any, else the path's last 32 hex characters.
 export const pageIdFromUrl = (text) => {
@@ -30,10 +31,10 @@ const addTopic = (db, page, comments, detail, now) => {
 
 export const adopt = async ({ db, notion, url, now = new Date().toISOString() }) => {
   const id = pageIdFromUrl(url);
-  if (!id) throw new Error("Pas une URL Notion.");
+  if (!id) throw new Error(ui("Pas une URL Notion.", "Not a Notion URL."));
   const page = await notion(`pages/${id}`);
   const { results: comments = [] } = await notion(`comments?block_id=${id}&page_size=100`);
-  return addTopic(db, page, comments, "Ajouté à la main", now);
+  return addTopic(db, page, comments, ui("Ajouté à la main", "Added by hand"), now);
 };
 
 // A plain-text description as Notion blocks: "- " lines are bullets, "## " lines headings, blank lines split
@@ -56,9 +57,9 @@ export const toBlocks = (text = "") => {
   return out.slice(0, 100);
 };
 
-export const create = async ({ db, notion, dbId, title, description = "", userId, now = new Date().toISOString(), detail = "Créé depuis l'inbox" }) => {
+export const create = async ({ db, notion, dbId, title, description = "", userId, now = new Date().toISOString(), detail = ui("Créé depuis l'inbox", "Created from the inbox") }) => {
   const name = title.trim();
-  if (!name) throw new Error("Titre vide.");
+  if (!name) throw new Error(ui("Titre vide.", "Empty title."));
   const { properties } = await notion(`databases/${dbId}`);
   const titleProp = Object.keys(properties).find((k) => properties[k].type === "title");
   const props = { [titleProp]: { title: [{ text: { content: name } }] } };
@@ -75,7 +76,7 @@ export const resolveBase = (bases, base) => {
     bases.find((b) => b.id === key) ??
     bases.find((b) => b.title.toLowerCase() === key) ??
     bases.find((b) => b.title.toLowerCase().includes(key));
-  if (!found) throw new Error(`Base inconnue « ${base} » : ${bases.map((b) => b.title).join(", ")}.`);
+  if (!found) throw new Error(`Unknown base "${base}": ${bases.map((b) => b.title).join(", ")}.`);
   return found;
 };
 
@@ -105,7 +106,7 @@ export const createMany = async ({ db, notion, bases, tickets, userId, now }) =>
   for (const t of tickets) {
     try {
       const base = resolveBase(bases, t.base);
-      const r = await create({ db, notion, dbId: base.id, title: t.title, description: t.description, userId, now, detail: "Créé depuis une conversation" });
+      const r = await create({ db, notion, dbId: base.id, title: t.title, description: t.description, userId, now, detail: ui("Créé depuis une conversation", "Created from a conversation") });
       results.push({ ok: true, base: base.title, topic: r.id, title: r.title, url: r.url });
     } catch (e) {
       results.push({ ok: false, title: t.title, error: e.message });
@@ -130,7 +131,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const r = cmd === "adopt"
         ? await adopt({ db, notion, url: a })
         : await create({ db, notion, dbId: a, title: rest.join(" "), userId: process.env.NOTION_USER_ID });
-      console.log(`${r.existed ? "Déjà dans l'inbox : " : ""}#${r.id} ${r.title}`);
+      console.log(`${r.existed ? ui("Déjà dans l'inbox : ", "Already in the inbox: ") : ""}#${r.id} ${r.title}`);
     }
   } catch (e) {
     console.error(e.message);

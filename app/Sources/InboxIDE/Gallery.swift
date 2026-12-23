@@ -57,7 +57,7 @@ extension IDEModel {
     return AgentNames.display(s.agentId, kind: s.kind, label: s.label, startedAt: s.at, custom: names[s.agentId])
   }
 
-  func copyShot(_ s: Shot) { flash(ShotImages.copy(s.path) ? "Capture copiée" : "Capture introuvable") }
+  func copyShot(_ s: Shot) { flash(ShotImages.copy(s.path) ? tr("Capture copiée") : tr("Capture introuvable")) }
 
   // The viewer's keys: ← → move, ↵ the conversation, ⌘C copies, ⌥⌘R the Finder, Esc or Espace close (as Quick Look).
   // Other plain keys stop here; ⌘ shortcuts it does not use go on to the menu (⌘Q).
@@ -107,14 +107,14 @@ struct ShotGalleryView: View {
   private func pageSheet(_ list: [Shot]) -> some View {
     let shown = unfolded ? list : Array(list.prefix(ShotGallery.page))
     return VStack(alignment: .leading, spacing: 8) {
-      SectionLabel(title: "Captures", count: list.count)
+      SectionLabel(title: tr("Captures"), count: list.count)
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3), alignment: .leading, spacing: 16) {
         ForEach(shown) { s in
           ShotTile(model: model, shot: s, caption: true, agent: model.shotAgent(s)) { open(s) }
         }
       }
       if list.count > ShotGallery.page {
-        FoldLine(open: unfolded, closed: "\(list.count - ShotGallery.page) autres captures", opened: "Masquer les captures plus anciennes") {
+        FoldLine(open: unfolded, closed: tr("%d autres captures", list.count - ShotGallery.page), opened: tr("Masquer les captures plus anciennes")) {
           withAnimation(.easeOut(duration: 0.15)) { unfolded.toggle() }
         }
         .padding(.horizontal, -8).padding(.top, 2)
@@ -125,7 +125,7 @@ struct ShotGalleryView: View {
   // All of them in a sideways slide, newest first, three in view at the column's width: the header's « Tout voir »
   // opens the viewer on the newest, a thumbnail on itself. Faded at an edge where the slide goes on.
   private func sideSheet(_ list: [Shot]) -> some View {
-    SideSection("Captures", count: list.count, link: ("Tout voir", { open(list[0]) })) {
+    SideSection(tr("Captures"), count: list.count, link: (tr("Tout voir"), { open(list[0]) })) {
       ShotSlide(model: model, topic: topic, list: list) { open($0) }.padding(.top, 2)
     }
   }
@@ -240,7 +240,7 @@ struct ShotTile: View {
       VStack(alignment: .leading, spacing: 7) {
         ShotThumb(path: shot.path, fullPage: shot.fullPage == true, radius: radius)
           .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(hover ? Ink.faint.opacity(0.55) : Ink.line))
-          .overlay(alignment: .bottomTrailing) { if hover && caption { Kbd("Espace").padding(6).transition(.opacity) } }
+          .overlay(alignment: .bottomTrailing) { if hover && caption { Kbd(tr("Espace")).padding(6).transition(.opacity) } }
         if caption {
           VStack(alignment: .leading, spacing: 2) {
             Text(shot.title).font(.mono(11.5)).foregroundStyle(Ink.text).lineLimit(1).truncationMode(.middle)
@@ -256,7 +256,7 @@ struct ShotTile: View {
       withAnimation(.easeOut(duration: 0.1)) { hover = h }
       if h { model.shotHover = shot.id } else if model.shotHover == shot.id { model.shotHover = nil }
     }
-    .help("\(shot.title)\n\(shot.detail) · \(agent), \(Clock.ago(shot.date))" + (shot.prompt.map { "\nDemandé : \($0)" } ?? ""))
+    .help("\(shot.title)\n\(shot.detail) · \(agent), \(Clock.ago(shot.date))" + (shot.prompt.map { "\n" + tr("Demandé : %@", $0) } ?? ""))
   }
 }
 
@@ -288,7 +288,7 @@ struct ShotThumb: View {
                   .frame(width: g.size.width, height: g.size.height).padding(.vertical, 4)
               }
             } else if gone {
-              Text("Capture introuvable").font(.system(size: 11)).foregroundStyle(Ink.faint).frame(width: g.size.width, height: g.size.height)
+              Text(tr("Capture introuvable")).font(.system(size: 11)).foregroundStyle(Ink.faint).frame(width: g.size.width, height: g.size.height)
             }
           }
           .task(id: "\(path)@\(Int(g.size.width))") {
@@ -346,13 +346,13 @@ struct ShotViewer: View {
       Spacer(minLength: 12)
       Text(ShotGallery.position(list, of: s.id)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Ink.faint)
       HStack(spacing: 2) {
-        arrow(.chevronLeft, enabled: list.first?.id != s.id, help: "Précédente  ←") { model.stepViewer(-1) }
-        arrow(.chevronRight, enabled: list.last?.id != s.id, help: "Suivante  →") { model.stepViewer(1) }
+        arrow(.chevronLeft, enabled: list.first?.id != s.id, help: tr("Précédente") + "  ←") { model.stepViewer(-1) }
+        arrow(.chevronRight, enabled: list.last?.id != s.id, help: tr("Suivante") + "  →") { model.stepViewer(1) }
       }
       Button { model.viewer = nil } label: {
         Icon(.x, size: 14, line: 1.5).foregroundStyle(Ink.muted).frame(width: 26, height: 26).contentShape(Rectangle())
       }
-      .buttonStyle(HoverRow()).help("Fermer  Esc")
+      .buttonStyle(HoverRow()).help(tr("Fermer") + "  Esc")
     }
     .padding(.leading, 18).padding(.trailing, 10).padding(.vertical, 9).frame(minHeight: 54)
     .overlay(alignment: .bottom) { Rectangle().fill(Ink.line).frame(height: 1) }
@@ -426,12 +426,12 @@ struct ShotViewer: View {
     HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 2) {
         Text(s.detail).font(.system(size: 12.5)).foregroundStyle(Ink.text).lineLimit(1)
-        if let v = s.verify { Text("Vérification « \(v) »").font(.system(size: 11.5)).foregroundStyle(Ink.faint).lineLimit(1) }
+        if let v = s.verify { Text(tr("Vérification « %@ »", v)).font(.system(size: 11.5)).foregroundStyle(Ink.faint).lineLimit(1) }
       }
       Spacer(minLength: 12)
-      ActionButton(title: "Montrer dans le Finder", key: "⌥⌘R", primary: false) { model.reveal(s.path) }
-      ActionButton(title: "Copier", key: "⌘C", primary: false) { model.copyShot(s) }
-      ActionButton(title: "Voir dans l’échange", key: "↵", primary: true) { model.showInTranscript(s) }
+      ActionButton(title: tr("Montrer dans le Finder"), key: "⌥⌘R", primary: false) { model.reveal(s.path) }
+      ActionButton(title: tr("Copier"), key: "⌘C", primary: false) { model.copyShot(s) }
+      ActionButton(title: tr("Voir dans l’échange"), key: "↵", primary: true) { model.showInTranscript(s) }
     }
     .padding(.horizontal, 18).frame(height: 56)
     .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
@@ -448,7 +448,7 @@ struct PromptLine: View {
   var body: some View {
     Button(action: action) {
       HStack(spacing: 4) {
-        Text("Demandé :").foregroundStyle(Ink.faint)
+        Text(tr("Demandé :")).foregroundStyle(Ink.faint)
         Text(prompt).foregroundStyle(hover ? Ink.text : Ink.muted).lineLimit(1).truncationMode(.tail)
         Icon(.chevronRight, size: 10, line: 1.6).foregroundStyle(Ink.faint).opacity(hover ? 1 : 0)
       }
@@ -457,6 +457,6 @@ struct PromptLine: View {
     }
     .buttonStyle(.plain)
     .onHover { hover = $0 }
-    .help("Voir ce message dans l’échange")
+    .help(tr("Voir ce message dans l’échange"))
   }
 }

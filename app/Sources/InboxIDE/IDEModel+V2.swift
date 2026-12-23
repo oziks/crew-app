@@ -78,7 +78,7 @@ extension IDEModel {
       let order = ["CI rouge", "Prêtes à merger", "En revue", "Brouillons"]
       let groups = Dictionary(grouping: items, by: ScopeRules.prGroup)
       return order.compactMap { g in
-        groups[g].map { ts in ScopeSection(title: g, rows: ts.map { row($0) }, dim: g == "Brouillons") }
+        groups[g].map { ts in ScopeSection(title: tr(g), rows: ts.map { row($0) }, dim: g == "Brouillons") }
       }
     case .new, .doing, .todo:
       let items = list.filter { ScopeRules.inScope(scope, $0) }.sorted { $0.minutes < $1.minutes }
@@ -89,8 +89,8 @@ extension IDEModel {
       let waits = items.filter { $0.reminder?.kind == "wait" }.sorted(by: byDate)
       let prod = items.filter { $0.reminder?.kind == "prod" }
       let dated = items.filter { $0.reminder?.kind == "date" }.sorted(by: byDate)
-      return [ScopeSection(title: "J’attends quelqu’un", rows: waits.map { Item(topic: $0, line: BallRules.line($0, why: .waitingOn), working: false) }),
-              ScopeSection(title: "Quand c’est en prod", rows: prod.map { row($0) }), ScopeSection(title: "À une date", rows: dated.map { row($0) })]
+      return [ScopeSection(title: BallWhy.waitingOn.label, rows: waits.map { Item(topic: $0, line: BallRules.line($0, why: .waitingOn), working: false) }),
+              ScopeSection(title: tr("Quand c’est en prod"), rows: prod.map { row($0) }), ScopeSection(title: tr("À une date"), rows: dated.map { row($0) })]
         .filter { !$0.rows.isEmpty }
     case .pilots, .drafts:
       return []
@@ -196,21 +196,21 @@ extension IDEModel {
     if branches[topic] != b { branches[topic] = b }
   }
 
-  // An agent's state in words, a finished turn not yet read included.
-  func stateLabel(_ a: EngineAgent) -> String {
-    if !a.pending.isEmpty { return "t’attend" }
-    if !a.openProposals.isEmpty && a.status != "working" { return "te propose" }
-    if a.status == "input" { return a.lastSeq > (seen[a.id] ?? 0) ? "a fini, non lu" : "au repos" }
-    return AgentLook.label(a.status)
-  }
+  // An agent's state (AgentState): one piece of information, its kind apart; a finished turn not read yet is « fini »,
+  // its dot says it is unread.
+  func agentState(_ a: EngineAgent) -> AgentState { AgentState.of(a, seen: seen[a.id] ?? 0) }
+
+  func stateLabel(_ a: EngineAgent) -> String { agentState(a).label }
 
   // Its dot, said the same way as its words: blue when it waits for the user, grey at rest, green for a finished turn
   // not read yet.
   func stateColor(_ a: EngineAgent) -> Color {
-    if !a.pending.isEmpty { return Ink.blue }
-    if !a.openProposals.isEmpty && a.status != "working" { return Ink.blue }
-    if a.status == "input" { return a.lastSeq > (seen[a.id] ?? 0) ? Ink.green : Ink.muted }
-    return AgentLook.color(a.status)
+    switch agentState(a) {
+    case .needsOk, .question: return Ink.blue
+    case .finished: return Ink.green
+    case .paused: return Ink.muted
+    default: return AgentLook.color(a.status)
+    }
   }
 
   // MARK: archiving
@@ -230,7 +230,7 @@ extension IDEModel {
     if a.kind == "assistant" { archiveConversation(id); return } // its session kept, reopened from « Archivées »
     let name = title(a)
     if a.status == "working" || a.status == "preparing" {
-      fail("« \(name) » travaille encore : ⌘. pour l’arrêter, puis archive-le")
+      fail(tr("« %@ » travaille encore : ⌘. pour l’arrêter, puis archive-le", name))
       return
     }
     closePage(.pilot(id))
@@ -239,8 +239,8 @@ extension IDEModel {
       do {
         try await engine.stop(id)
         await refreshAgents()
-        flash("« \(name) » archivé")
-      } catch { fail("Archiver « \(name) » a échoué : \(error.localizedDescription)") }
+        flash(tr("« %@ » archivé", name))
+      } catch { fail(tr("Archiver « %@ » a échoué : %@", name, error.localizedDescription)) }
     }
   }
 
@@ -250,11 +250,11 @@ extension IDEModel {
   // Undone with ⌘Z while its line shows: the state it had before is put back.
   func setState(_ topicId: Int, _ state: String, _ label: String) {
     let before = topics.first { $0.id == topicId }?.state
-    flash("#\(topicId) \(label)", undo: before.flatMap { b in b == state ? nil : { [weak self] in self?.restore(topicId, b) } })
+    flash(tr("#%d %@", topicId, label), undo: before.flatMap { b in b == state ? nil : { [weak self] in self?.restore(topicId, b) } })
     Task {
       let r = await runner.script([state, "\(topicId)"])
       if r.status != 0 {
-        fail("#\(topicId) : « \(label) » a échoué (voir ~/.notion-inbox/pane.log)") { [weak self] in self?.setState(topicId, state, label) }
+        fail(tr("#%d : « %@ » a échoué (voir ~/.notion-inbox/pane.log)", topicId, label)) { [weak self] in self?.setState(topicId, state, label) }
       }
       await refreshFeed()
     }
@@ -263,7 +263,7 @@ extension IDEModel {
   private func restore(_ topicId: Int, _ state: String) {
     Task {
       let r = await runner.script([state, "\(topicId)"])
-      if r.status != 0 { fail("#\(topicId) : l’annulation a échoué (voir ~/.notion-inbox/pane.log)") } else { flash("#\(topicId) remis comme avant") }
+      if r.status != 0 { fail(tr("#%d : l’annulation a échoué (voir ~/.notion-inbox/pane.log)", topicId)) } else { flash(tr("#%d remis comme avant", topicId)) }
       await refreshFeed()
     }
   }
@@ -319,17 +319,17 @@ extension IDEModel {
             // Its own agent, its own branch: the one that proposed it stays on its ticket.
             // The engine sends the brief once the worktree is ready: sent from here, it met "preparing" and was lost.
             _ = try await engine.start(topic: a.topicId, kind: "chat",
-              message: "Fais « \(a.title) ».\n\n\(a.text ?? "")\n\nTravaille sur une branche à toi, dans un worktree du dépôt concerné : ne change jamais la branche active d’un dépôt.")
+              message: "Do “\(a.title)”.\n\n\(a.text ?? "")\n\nWork on a branch of your own, in a worktree of the repository concerned: never change a repository's active branch.")
           case "fix": _ = try await engine.start(topic: a.topicId, kind: "fix", brief: a.text)
           // The engine writes it to Notion; its error (Notion past it, no access) is said here and in the transcript.
           case "notion_status":
             do { try await engine.setNotionStatus(a.topicId, status: a.text ?? "", role: a.when, agent: agentId) }
             catch { failed.append("#\(a.topicId) (\(error.localizedDescription))") }
           // The agent that proposed it plays it, in its own test browser.
-          case "verify": plays.append("Vas-y : joue ce scénario dans ton navigateur de test et montre-moi les captures.\n\n\(a.text ?? "")")
-          case "fixci": plays.append("Vas-y : corrige la CI, pousse, puis suis la CI jusqu'au vert.")
+          case "verify": plays.append("Go ahead: play this scenario in your test browser and show me the screenshots.\n\n\(a.text ?? "")")
+          case "fixci": plays.append("Go ahead: fix the CI, push, then follow the CI until green.")
           // The engine does them with the answer: the user's login window, the session saved, the site allowed, the
-          // agent told « Vas-y » with its own Suite.
+          // agent told "Go ahead" with its own Suite.
           case "login", "logged", "autonomy", "next": break
           // The engine does them with the answer, in order: the Notion assignments, then the pilot and its link.
           case "assign", "pilot": break
@@ -339,7 +339,7 @@ extension IDEModel {
       }
       do { try await engine.answerProposal(agentId, proposal, applied: true, then: plays.isEmpty ? nil : plays.joined(separator: "\n\n"), always: always) }
       catch { flash(error.localizedDescription) }
-      if failed.isEmpty { flash("Appliqué : \(actions.count) action\(actions.count > 1 ? "s" : "")") } else { fail("Échec sur " + failed.joined(separator: ", ")) }
+      if failed.isEmpty { flash(actions.count > 1 ? tr("Appliqué : %d actions", actions.count) : tr("Appliqué : %d action", actions.count)) } else { fail(tr("Échec sur %@", failed.joined(separator: ", "))) }
       await refreshFeed()
       await refreshAgents()
     }
@@ -361,9 +361,9 @@ extension IDEModel {
   func waiting(_ agentId: Int) -> [Waiting] {
     guard let items = transcripts[agentId]?.items else {
       let a = agent(agentId)
-      return (a?.pending ?? []).map { Waiting(id: $0, kind: .permission, headline: "Demande en attente", body: .permission(request: $0, tool: "", input: .null)) }
+      return (a?.pending ?? []).map { Waiting(id: $0, kind: .permission, headline: tr("Demande en attente"), body: .permission(request: $0, tool: "", input: .null)) }
         + (a?.openProposals ?? []).reversed().map { p in
-          Waiting(id: p.id, kind: .card(ProposedAction.kind(p.actions ?? [])), headline: p.headline ?? "Une carte", body: .card(reason: p.reason ?? "", actions: p.actions ?? []))
+          Waiting(id: p.id, kind: .card(ProposedAction.kind(p.actions ?? [])), headline: p.headline ?? tr("Une carte"), body: .card(reason: p.reason ?? "", actions: p.actions ?? []))
         }
     }
     var requests: [Waiting] = [], cards: [Waiting] = []
@@ -372,7 +372,7 @@ extension IDEModel {
       case .permission(_, let r, let tool, _, let input, nil):
         requests.append(Waiting(id: r, kind: .permission, headline: Transcript.requestHeadline(tool, input), body: .permission(request: r, tool: tool, input: input)))
       case .question(_, let r, let questions, let input, nil):
-        requests.append(Waiting(id: r, kind: .question, headline: questions.first?.question ?? "Question", body: .question(request: r, questions: questions, input: input)))
+        requests.append(Waiting(id: r, kind: .question, headline: questions.first?.question ?? tr("Question"), body: .question(request: r, questions: questions, input: input)))
       case .proposal(_, let p, let reason, let actions, nil):
         cards.append(Waiting(id: p, kind: .card(ProposedAction.kind(actions)), headline: ProposedAction.headline(actions, title: topicTitle) ?? reason, body: .card(reason: reason, actions: actions)))
       default: break
@@ -671,7 +671,7 @@ extension IDEModel {
     case .space(let s): return s.isTickets ? "Tickets" : s.title
     case .ticket(let id): return "#\(id)  " + (topics.first { $0.id == id }?.bareTitle ?? "")
     case .pilot(let id): return agent(id).map { title($0) } ?? ""
-    case .settings: return "Réglages"
+    case .settings: return tr("Réglages")
     case .network: return "Network"
     }
   }
@@ -700,7 +700,7 @@ extension IDEModel {
     stepQueue(to: items[i + d])
   }
   func stepQueue(to item: PilotItem) {
-    guard topics.contains(where: { $0.id == item.topicId }) else { flash("#\(item.topicId) n’est plus dans l’inbox"); return }
+    guard topics.contains(where: { $0.id == item.topicId }) else { flash(tr("#%d n’est plus dans l’inbox", item.topicId)); return }
     let target = Page.ticket(item.topicId)
     let current = page
     if !pages.contains(target), let i = pages.firstIndex(of: current), case .ticket = current {

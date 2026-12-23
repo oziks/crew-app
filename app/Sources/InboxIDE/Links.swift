@@ -36,7 +36,7 @@ enum Links {
         if let id = result?.stringValue, error == nil { Store.defaults.set(id, forKey: idKey); return }
         if let u = URL(string: url) { NSWorkspace.shared.open(u) }
         if (error?[NSAppleScript.errorNumber] as? Int) == -1743 {
-          flash("Pour rouvrir toujours le même onglet : Réglages Système › Confidentialité › Automatisation › Crew › Google Chrome")
+          flash(tr("Pour rouvrir toujours le même onglet : Réglages Système › Confidentialité › Automatisation › Crew › Google Chrome"))
         }
       }
     }
@@ -75,7 +75,7 @@ struct LinkBadge: View {
     .buttonStyle(.plain)
     .onHover { hover = $0 }
     .padding(.bottom, Bar2.height - Bar2.lights - 13) // its centre on the tabs' line, as Crew's pill
-    .help("\(link.name) : toujours dans le même onglet de Chrome")
+    .help(tr("%@ : toujours dans le même onglet de Chrome", link.name))
     .accessibilityLabel(link.name)
   }
 }

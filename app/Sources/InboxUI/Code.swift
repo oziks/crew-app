@@ -72,7 +72,7 @@ public struct CodeBlock: View {
     let lang = Highlight.language(language, code)
     VStack(alignment: .leading, spacing: 0) {
       HStack {
-        Text(language ?? lang ?? "texte").font(.mono(10.5, .medium)).foregroundStyle(Ink.faint)
+        Text(language ?? lang ?? tr("texte")).font(.mono(10.5, .medium)).foregroundStyle(Ink.faint)
         Spacer()
         Button {
           NSPasteboard.general.clearContents()
@@ -80,7 +80,7 @@ public struct CodeBlock: View {
           copied = true
           Task { try? await Task.sleep(for: .seconds(1.2)); copied = false }
         } label: {
-          Label(copied ? "Copié" : "Copier", systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 11))
+          Label(copied ? tr("Copié") : tr("Copier"), systemImage: copied ? "checkmark" : "doc.on.doc").font(.system(size: 11))
             .foregroundStyle(copied ? Ink.green : Ink.faint)
         }
         .buttonStyle(.plain)

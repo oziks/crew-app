@@ -63,7 +63,7 @@ public enum Palette {
                             spaces: [Place], settings: [Place]) -> [Group] {
     let raw = query.trimmingCharacters(in: .whitespaces)
     if raw.isEmpty {
-      return [Group(title: "Actions", hits: actions), Group(title: "Onglets récents", hits: recent)].filter { !$0.hits.isEmpty }
+      return [Group(title: tr("Actions"), hits: actions), Group(title: tr("Onglets récents"), hits: recent)].filter { !$0.hits.isEmpty }
     }
     let q = SearchQuery.parse(raw)
     let ids = q.terms.filter { $0.key == "id" && !$0.negated }.flatMap(\.values)
@@ -96,20 +96,18 @@ public enum Palette {
       list.map { Hit(id: "\($0.target)", target: $0.target, title: $0.title, detail: $0.detail, kind: kind, symbol: $0.symbol) }
     }
     return [
-      Group(title: "Actions", hits: acts),
-      Group(title: "Tickets", hits: Array(tickets)),
-      Group(title: "Agents et pilotes", hits: Array(byAgent)),
+      Group(title: tr("Actions"), hits: acts),
+      Group(title: tr("Tickets"), hits: Array(tickets)),
+      Group(title: tr("Agents et pilotes"), hits: Array(byAgent)),
       Group(title: "PR", hits: prs),
-      Group(title: "Espaces", hits: hits(places, "Espace")),
-      Group(title: "Réglages", hits: hits(tuned, "Réglage")),
+      Group(title: tr("Espaces"), hits: hits(places, tr("Espace"))),
+      Group(title: tr("Réglages"), hits: hits(tuned, tr("Réglage"))),
     ].filter { !$0.hits.isEmpty }
   }
 
   static func hay(_ a: AgentEntry) -> String { "\(a.name) \(kindLabel(a.kind)) \(a.kind) " + (a.topicId.map { "#\($0)" } ?? "") }
 
-  static func kindLabel(_ k: String) -> String {
-    switch k { case "chat": "libre"; case "tickets": "brouillon"; case "assistant": "Crew"; default: k }
-  }
+  static func kindLabel(_ k: String) -> String { AgentKind.label(k) }
 
   // Tickets the search shows, in the panel's order (its sections), the ones whose title starts with the words first.
   public static func rank(_ topics: [Topic], words: [String]) -> [Topic] {
@@ -129,7 +127,7 @@ public enum Palette {
     let label = SearchQuery.sectionOrder.first { $0.0 == t.section }?.1 ?? ""
     let detail = ["#\(t.id)", t.notionStatus, t.tag ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
     return Hit(id: "ticket:\(t.id)", target: .ticket(t.id), title: t.bareTitle, detail: detail,
-               kind: t.closed ? (t.state == "done" ? "Terminé" : "Ignoré") : label, symbol: "doc.text")
+               kind: t.closed ? (t.state == "done" ? tr("Terminé") : tr("Ignoré")) : label, symbol: "doc.text")
   }
 
   // A PR by its number (#23614, pr:23614 or the bare number): the ticket that holds it opens.
@@ -169,9 +167,9 @@ public enum Palette {
 
 extension SearchQuery {
   // The panel's sections, in its order: its list and the palette's tickets.
-  public static let sectionOrder: [(String, String)] = [
-    ("you", "À toi"), ("todo", "À faire"), ("doing", "En cours"), ("later", "Plus tard"), ("done", "Terminé"), ("ignored", "Ignoré"),
-  ]
+  public static var sectionOrder: [(String, String)] {
+    [("you", tr("À toi")), ("todo", tr("À faire")), ("doing", tr("En cours")), ("later", tr("Plus tard")), ("done", tr("Terminé")), ("ignored", tr("Ignoré"))]
+  }
 
   // A ticket the search shows: a match, and closed only when the search could be looking for one.
   public func shows(_ t: Topic) -> Bool { (!t.closed || wantsClosed) && matches(t) }

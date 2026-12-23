@@ -104,7 +104,7 @@ enum NetworkDayRender {
     let (from, to) = (start.timeIntervalSince1970, end.timeIntervalSince1970)
     for t in topicRows {
       if let at = seconds(t.created_at), at >= from, at < to {
-        moments.append((at, .signal(NetSignal(from: NetworkBuild.notion, to: NetworkBuild.inbox, what: "nouveau ticket #\(t.id)"))))
+        moments.append((at, .signal(NetSignal(from: NetworkBuild.notion, to: NetworkBuild.inbox, what: tr("nouveau ticket #%d", t.id)))))
       }
     }
     for p in prRows {
@@ -152,8 +152,8 @@ enum NetworkDayRender {
       return true
     }
     let clock = DateFormatter()
-    clock.locale = Locale(identifier: "fr_FR")
-    clock.dateFormat = "EEEE d MMMM"
+    clock.locale = L10n.locale
+    clock.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
     let hour = DateFormatter()
     hour.dateFormat = "HH:mm"
     let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),

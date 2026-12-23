@@ -34,26 +34,26 @@ public enum NotionStatuses {
 
     // The row's detail: when it applies, then whether the name was guessed.
     public func detail(_ r: Role) -> String {
-      r.when + (isSet(r) ? "" : role(r) == nil ? " · aucun statut ne ressemble" : " · deviné du nom")
+      r.when + (isSet(r) ? "" : role(r) == nil ? tr(" · aucun statut ne ressemble") : tr(" · deviné du nom"))
     }
   }
 
   public enum Role: String, CaseIterable, Sendable {
     case doing, review, nextDeploy = "next_deploy"
     public var label: String {
-      switch self { case .doing: return "En cours"; case .review: return "En revue"; case .nextDeploy: return "Prochain déploiement" }
+      switch self { case .doing: return tr("En cours"); case .review: return tr("En revue"); case .nextDeploy: return tr("Prochain déploiement") }
     }
     // When Crew moves the ticket there.
     public var when: String {
       switch self {
-      case .doing: return "Quand tu lances un fix, directement"
-      case .review: return "Carte quand une PR s’ouvre"
-      case .nextDeploy: return "Carte quand toutes ses PR sont mergées"
+      case .doing: return tr("Quand tu lances un fix, directement")
+      case .review: return tr("Carte quand une PR s’ouvre")
+      case .nextDeploy: return tr("Carte quand toutes ses PR sont mergées")
       }
     }
   }
 
-  public static let none = "Aucun"
+  public static var none: String { tr("Aucun") }
 
   public static func decode(_ data: Data) throws -> [Database] {
     struct R: Decodable { var databases: [Database] }

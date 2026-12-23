@@ -12,7 +12,11 @@ inbox, Notion, GitHub or Anthropic: everything runs on localhost.
 demo/shoot.sh                 # every scene
 demo/shoot.sh fix verify      # some scenes
 DEMO_CLIPS=/path/to/clips demo/shoot.sh   # clips elsewhere (default demo/clips/)
+DEMO_LANG=en demo/shoot.sh    # in English: the app, the agents and Tidy's content (default fr)
 ```
+
+Each scene gets its own settings file, `<work>/<scene>/config.json` (`CREW_CONFIG`, for the engine and the app): Alex
+on the demo repo (`main`), `language` and `aiLanguage` from `DEMO_LANG`. The user's own config is never read.
 
 For each scene, `shoot.sh` builds a fresh inbox (`fixtures/make.mjs`), starts a demo engine on port 47913
 (`DEMO_PORT`), runs `InboxIDE --demo <scene> --dark` (`DEMO_LOOK=light` for the light look), then encodes the clip.

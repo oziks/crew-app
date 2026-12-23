@@ -44,8 +44,8 @@ test("a missing summary is written once, then served from the cache", async () =
   assert.equal(got.summary, "Il faut corriger add().");
   assert.equal(got.pending, false);
   assert.equal(prompts.length, 1);
-  assert.match(prompts[0], /NOUVEAU 2026-12-14T10:00:00.000Z comment: Léa : toujours cassé\nsur la prod/);
-  assert.doesNotMatch(prompts[0], /NOUVEAU 2026-12-14T09:00/);
+  assert.match(prompts[0], /NEW 2026-12-14T10:00:00.000Z comment: Léa : toujours cassé\nsur la prod/);
+  assert.doesNotMatch(prompts[0], /NEW 2026-12-14T09:00/);
   assert.match(prompts[0], /add\(a, b\) renvoie a - b/);
 });
 

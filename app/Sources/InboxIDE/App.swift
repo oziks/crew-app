@@ -36,7 +36,7 @@ struct InboxIDEApp: App {
 
   var body: some Scene {
     Window("Crew", id: "main") {
-      IDE2View(model: model)
+      LanguageKeyed { IDE2View(model: model) } // the settings' language, applied at once
         .frame(minWidth: 1100, minHeight: 680)
         .onOpenURL { model.handle(url: $0) }
         .background(MenuBarReopen())
@@ -66,20 +66,20 @@ struct InboxIDEApp: App {
     .commands {
       // ⌘, opens the settings' tab, Crew's own page: no Settings window beside it.
       CommandGroup(replacing: .appSettings) {
-        Button("Réglages…") { model.openSettings() }.keyboardShortcut(",", modifiers: .command)
+        Button(tr("Réglages…")) { model.openSettings() }.keyboardShortcut(",", modifiers: .command)
       }
       CommandGroup(replacing: .newItem) {} // no File menu: its Close would take ⌘W from "Fermer l’onglet" (⌘N is a key)
       CommandMenu("Agent") {
-        Button("Arrêter l’agent") { if let id = model.visibleAgent { model.kill(id) } }.keyboardShortcut(".", modifiers: .command)
-        Button("Fermer l’onglet") {
+        Button(tr("Arrêter l’agent")) { if let id = model.visibleAgent { model.kill(id) } }.keyboardShortcut(".", modifiers: .command)
+        Button(tr("Fermer l’onglet")) {
           model.closePage(model.page)
         }.keyboardShortcut("w", modifiers: .command)
-        Button("Fermer les autres onglets") { if let id = model.shownTab { model.closeOthers(id) } }.keyboardShortcut("w", modifiers: [.command, .option])
+        Button(tr("Fermer les autres onglets")) { if let id = model.shownTab { model.closeOthers(id) } }.keyboardShortcut("w", modifiers: [.command, .option])
       }
       // The ticket's actions: the shared list (the panel shows the same), with its keys. ↵ and ⌘⌫ go through the key
       // monitor (they must not fire while typing).
       CommandMenu("Ticket") {
-        Button("Rechercher…") { model.togglePalette() }.keyboardShortcut("k", modifiers: .command)
+        Button(tr("Rechercher…")) { model.togglePalette() }.keyboardShortcut("k", modifiers: .command)
         Divider()
         ForEach(model.topicActions) { a in
           if let (key, mods) = Shortcut.parse(a.key) {
@@ -89,7 +89,7 @@ struct InboxIDEApp: App {
           }
         }
         Divider()
-        Button("Rafraîchir l’inbox") { Task { await model.refreshFeed() } }.keyboardShortcut("r", modifiers: [.command, .option])
+        Button(tr("Rafraîchir l’inbox")) { Task { await model.refreshFeed() } }.keyboardShortcut("r", modifiers: [.command, .option])
       }
     }
   }

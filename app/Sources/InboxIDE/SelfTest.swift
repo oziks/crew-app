@@ -346,7 +346,7 @@ enum SelfTest {
               let items = TranscriptItem.forAssistant(model.transcripts[id]?.items ?? [])
               check("the assistant's tickets come as cards", items.contains { if case .tickets(_, let g) = $0 { return g.count == 2 }; return false }, items.count)
               check("its plumbing goes: no tool search, its read is one line", !items.contains { if case .tool(_, _, "ToolSearch", _, _, _) = $0 { return true }; return false }
-                && items.contains { if case .note(_, "A lu l’inbox") = $0 { return true }; return false }, "")
+                && items.contains { if case .note(_, let n) = $0 { return n == tr("A lu l’inbox") }; return false }, "")
               try? await Task.sleep(for: .milliseconds(600))
               snap("assistant-board")
             }

@@ -50,18 +50,18 @@ public struct PR: Decodable, Hashable {
 
   public var stateLabel: String? {
     switch state {
-    case "merged": return "fusionnée"
-    case "closed": return "fermée"
-    case "open": return draft == true ? "brouillon" : "ouverte"
+    case "merged": return tr("fusionnée")
+    case "closed": return tr("fermée")
+    case "open": return draft == true ? tr("brouillon") : tr("ouverte")
     default: return nil
     }
   }
 
   public var reviewLabel: String? {
     switch review {
-    case "approved": return "approuvée"
-    case "changes": return "changements demandés"
-    case "required": return "revue attendue"
+    case "approved": return tr("approuvée")
+    case "changes": return tr("changements demandés")
+    case "required": return tr("revue attendue")
     default: return nil
     }
   }
@@ -150,13 +150,13 @@ public struct Reminder: Decodable, Hashable, Sendable {
   public var due: Date? { Clock.parse(dueAt) }
   // "demain 10:00", "lun. 10:00", "le 22/12 à 10:00", or "en prod"
   public func when(now: Date = Date()) -> String {
-    guard kind != "prod", let due else { return "en prod" }
+    guard kind != "prod", let due else { return tr("en prod") }
     let cal = Calendar.current
     let time = due.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
-    if cal.isDate(due, inSameDayAs: now) { return "aujourd’hui \(time)" }
-    if let tomorrow = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(due, inSameDayAs: tomorrow) { return "demain \(time)" }
-    if due.timeIntervalSince(now) < 6 * 86400 { return due.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "fr_FR"))) + " \(time)" }
-    return due.formatted(.dateTime.day(.twoDigits).month(.twoDigits)) + " à \(time)"
+    if cal.isDate(due, inSameDayAs: now) { return tr("aujourd’hui %@", time) }
+    if let tomorrow = cal.date(byAdding: .day, value: 1, to: now), cal.isDate(due, inSameDayAs: tomorrow) { return tr("demain %@", time) }
+    if due.timeIntervalSince(now) < 6 * 86400 { return due.formatted(.dateTime.weekday(.abbreviated).locale(L10n.locale)) + " \(time)" }
+    return tr("%@ à %@", due.formatted(.dateTime.day(.twoDigits).month(.twoDigits).locale(L10n.locale)), time)
   }
 }
 
@@ -192,15 +192,22 @@ public struct Entry: Hashable {
     return (date, String(line[line.index(after: space)...]))
   }
 
-  // "Commentaire sur ton ticket : <text>" → headline + body; a status change reads as one line.
+  // "Commentaire sur ton ticket : <text>" (English: "Comment on your ticket: <text>") → headline + body; a status change
+  // reads as one line.
+  private var colon: Range<String.Index>? {
+    let fr = detail.range(of: " : "), en = detail.range(of: ": ")
+    guard let fr, let en else { return fr ?? en }
+    return fr.upperBound <= en.upperBound ? fr : en // the first colon, its French space with it
+  }
+
   public var headline: String {
-    if kind == "status", let r = detail.range(of: " : ") { return "Statut : " + detail[r.upperBound...] }
-    if ["comment", "mention"].contains(kind), let r = detail.range(of: " : ") { return String(detail[..<r.lowerBound]) }
+    if kind == "status", let r = colon { return tr("Statut : %@", String(detail[r.upperBound...])) }
+    if ["comment", "mention"].contains(kind), let r = colon { return String(detail[..<r.lowerBound]) }
     return detail
   }
 
   public var body: String? {
-    guard ["comment", "mention"].contains(kind), let r = detail.range(of: " : ") else { return nil }
+    guard ["comment", "mention"].contains(kind), let r = colon else { return nil }
     let b = detail[r.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
     return b.isEmpty ? nil : b
   }
@@ -220,10 +227,16 @@ public enum Clock {
   }
 
   public static func age(_ minutes: Int) -> String {
-    if minutes < 1 { return "à l’instant" }
-    if minutes < 60 { return "\(minutes) min" }
-    if minutes < 1440 { return "\(minutes / 60) h" }
-    return "\(minutes / 1440) j"
+    if minutes < 1 { return tr("à l’instant") }
+    if minutes < 60 { return tr("%d min", minutes) }
+    if minutes < 1440 { return tr("%d h", minutes / 60) }
+    return tr("%d j", minutes / 1440)
+  }
+
+  // « il y a 3 min », « à l’instant » (not « il y a à l’instant »); capital: at a sentence's start.
+  public static func relative(_ minutes: Int, capital: Bool = false) -> String {
+    let s = minutes < 1 ? tr("à l’instant") : tr("il y a %@", age(minutes))
+    return capital ? s.prefix(1).uppercased() + s.dropFirst() : s
   }
 
   public static func ago(_ date: Date?, now: Date = Date()) -> String {
@@ -249,54 +262,54 @@ public struct NextStep: Equatable {
 
   public static func of(_ t: Topic, now: Date = Date()) -> NextStep {
     if let p = t.pilot, !t.closed {
-      return NextStep(title: "Pilote", subtitle: "Sa page : sa file, ses agents, ce qu’il te demande.", button: "Ouvrir le pilote",
+      return NextStep(title: tr("Pilote"), subtitle: tr("Sa page : sa file, ses agents, ce qu’il te demande."), button: tr("Ouvrir le pilote"),
                       tone: .blue, action: .goAgent(p))
     }
     if t.closed {
-      return NextStep(title: t.state == "done" ? "Ticket terminé" : "Ticket ignoré",
-                      subtitle: "Il reste trouvable par la recherche, ses agents et ses PRs aussi.",
-                      button: "Rouvrir", tone: .neutral, action: .reopen)
+      return NextStep(title: t.state == "done" ? tr("Ticket terminé") : tr("Ticket ignoré"),
+                      subtitle: tr("Il reste trouvable par la recherche, ses agents et ses PRs aussi."),
+                      button: tr("Rouvrir le ticket"), tone: .neutral, action: .reopen)
     }
     if let a = t.best {
       let since = Clock.ago(Clock.parse(a.statusAt) ?? Clock.parse(a.startedAt), now: now)
-      let tab = "onglet #\(t.id) \(a.kind) dans l’IDE"
+      let tab = tr("onglet #%d %@ dans l’IDE", t.id, a.kind)
       switch a.rank {
       case 5:
-        return NextStep(title: "L’agent \(a.kind) attend ta réponse",
-                        subtitle: since.isEmpty ? tab : "Depuis \(since) · \(tab)",
-                        button: "Répondre dans l’IDE", tone: .blue, action: .goAgent(a.id))
+        return NextStep(title: tr("L’agent %@ attend ton ok", AgentKind.label(a.kind)),
+                        subtitle: since.isEmpty ? tab : tr("Depuis %@ · %@", since, tab),
+                        button: tr("Répondre à l’agent"), tone: .blue, action: .goAgent(a.id))
       case 4:
-        return NextStep(title: "L’agent \(a.kind) a échoué", subtitle: "Erreur : relance-le depuis son \(tab).",
-                        button: "Voir dans l’IDE", tone: .red, action: .goAgent(a.id))
+        return NextStep(title: tr("L’agent %@ est en erreur", AgentKind.label(a.kind)), subtitle: tr("Erreur : relance-le depuis son %@.", tab),
+                        button: tr("Ouvrir l’agent"), tone: .red, action: .goAgent(a.id))
       default: break
       }
     }
     if t.notionClosed {
-      return NextStep(title: "Fermé dans Notion (\(t.notionStatus))",
-                      subtitle: "Rien ne bouge plus côté Notion : tu peux le clore ici.",
-                      button: "Passer en terminé", tone: .green, action: .done)
+      return NextStep(title: tr("Fermé dans Notion (%@)", t.notionStatus),
+                      subtitle: tr("Rien ne bouge plus côté Notion : tu peux le clore ici."),
+                      button: tr("Clore le ticket"), tone: .green, action: .done)
     }
     if t.unread {
       let last = t.entries.last
-      return NextStep(title: "Nouveau : " + (last.map { $0.headline.lowercasedFirst } ?? "un événement Notion"),
-                      subtitle: "Il y a \(Clock.age(t.minutes)) · lis-le dans Notion",
-                      button: "Ouvrir dans Notion", tone: .blue, action: .openNotion)
+      return NextStep(title: tr("Nouveau : %@", last.map { $0.headline.lowercasedFirst } ?? tr("un événement Notion")),
+                      subtitle: tr("%@ · lis-le dans Notion", Clock.relative(t.minutes, capital: true)),
+                      button: tr("Ouvrir dans Notion"), tone: .blue, action: .openNotion)
     }
     if let a = t.best {
       switch a.rank {
       case 3:
-        return NextStep(title: "L’agent \(a.kind) travaille", subtitle: "Rien à faire pour l’instant : il te préviendra.",
-                        button: "Voir dans l’IDE", tone: .cyan, action: .goAgent(a.id))
+        return NextStep(title: tr("L’agent %@ travaille", AgentKind.label(a.kind)), subtitle: tr("Rien à faire pour l’instant : il te préviendra."),
+                        button: tr("Ouvrir l’agent"), tone: .cyan, action: .goAgent(a.id))
       case 2:
-        return NextStep(title: "Agent \(a.kind) ouvert", subtitle: "Son onglet est ouvert dans l’IDE.",
-                        button: "Ouvrir dans l’IDE", tone: .neutral, action: .goAgent(a.id))
+        return NextStep(title: tr("Agent %@ ouvert", AgentKind.label(a.kind)), subtitle: tr("Son onglet est ouvert dans l’IDE."),
+                        button: tr("Ouvrir l’agent"), tone: .neutral, action: .goAgent(a.id))
       default:
-        return NextStep(title: "Agent \(a.kind) en pause", subtitle: "Sa session reprend là où elle s’est arrêtée.",
-                        button: "Reprendre dans l’IDE", tone: .neutral, action: .goAgent(a.id))
+        return NextStep(title: tr("Agent %@ en pause", AgentKind.label(a.kind)), subtitle: tr("Sa session reprend là où elle s’est arrêtée."),
+                        button: tr("Reprendre l’agent"), tone: .neutral, action: .goAgent(a.id))
       }
     }
-    return NextStep(title: "À prendre", subtitle: "Analyse-le d’abord dans l’IDE (lecture seule), ou corrige-le avec ⌘F.",
-                    button: "Analyser", tone: .blue, action: .analyse)
+    return NextStep(title: tr("À prendre"), subtitle: tr("Analyse-le d’abord dans l’IDE (lecture seule), ou corrige-le avec ⌘F."),
+                    button: tr("Lancer l’analyse"), tone: .blue, action: .analyse)
   }
 }
 

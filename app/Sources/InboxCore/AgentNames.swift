@@ -18,9 +18,9 @@ public enum AgentNames {
   // its number ("fix #41"), so two agents of a ticket never read the same.
   public static func display(_ id: Int, kind: String, label: String?, startedAt: String?, custom: String? = nil) -> String {
     if let n = custom ?? name(id) { return n }
-    if kind == "tickets" { return "Nouveaux tickets #\(id)" } // its first message is the drafting prompt, not the user's words
+    if kind == "tickets" { return tr("Nouveaux tickets #%d", id) } // its first message is the drafting prompt, not the user's words
     if let l = label?.trimmingCharacters(in: .whitespaces), !l.isEmpty { return l }
-    return "\(kind == "chat" ? "libre" : kind) #\(id)"
+    return kind == "chat" ? tr("discussion #%d", id) : "\(kind) #\(id)"
   }
 
   public static func set(_ id: Int, _ name: String) {

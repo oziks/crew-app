@@ -8,6 +8,7 @@
 //         PRs' merge commits in the local repo.
 import { execFile } from "node:child_process";
 import { repoDir, settingDefaults } from "../config.mjs";
+import { ui } from "./texts.mjs";
 
 // Settings, kept in meta as "setting.<key>"; the defaults until the user changes them.
 // cleanup.days: a finished ticket's worktree and screenshots go that many days on (cleanup.mjs); 0: never.
@@ -25,8 +26,8 @@ export const saveSettings = (db, values) => {
   const put = db.prepare("INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v");
   const entries = Object.entries(values ?? {}).filter(([k]) => k in DEFAULTS).map(([k, v]) => [k, String(v ?? "").trim()]);
   for (const [k, v] of entries) {
-    if (k === "github.rereview" && !/^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(\[bot\])?)?$/.test(v)) throw Object.assign(new Error("github.rereview : un login GitHub, vide pour ne rien demander"), { status: 400 });
-    if (k === "cleanup.days" && !/^\d{1,4}$/.test(v)) throw Object.assign(new Error("cleanup.days : un nombre de jours, 0 pour ne jamais nettoyer"), { status: 400 });
+    if (k === "github.rereview" && !/^([A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(\[bot\])?)?$/.test(v)) throw Object.assign(new Error(ui("github.rereview : un login GitHub, vide pour ne rien demander", "github.rereview: a GitHub login, empty to ask no one")), { status: 400 });
+    if (k === "cleanup.days" && !/^\d{1,4}$/.test(v)) throw Object.assign(new Error(ui("cleanup.days : un nombre de jours, 0 pour ne jamais nettoyer", "cleanup.days: a number of days, 0 to never clean up")), { status: 400 });
   }
   for (const [k, v] of entries) put.run(`setting.${k}`, v);
   return settings(db);
@@ -81,12 +82,12 @@ export const createReminders = ({
   // Due: the ticket unread again, the reminder in its log; the user is told, unless quiet (a group is told once).
   const fire = async (topicId, text, why, { quiet = false } = {}) => {
     const at = iso(clock());
-    const line = `${at} reminder: ${why}${text ? ` : ${text}` : ""}`;
+    const line = `${at} reminder: ${why}${text ? `${ui(" : ", ": ")}${text}` : ""}`;
     db.prepare("UPDATE reminders SET fired_at = ? WHERE topic_id = ?").run(at, topicId);
     db.prepare(`UPDATE topics SET event_at = ?, last_kind = 'reminder',
       log = CASE WHEN log = '' THEN ? ELSE log || char(10) || ? END WHERE id = ?`).run(at, line, line, topicId);
     onFire({ topic_id: topicId, text, why });
-    if (!quiet) await notify(`#${topicId} · ${why}`, text || "Rappel", [topicId]).catch(() => {});
+    if (!quiet) await notify(`#${topicId} · ${why}`, text || ui("Rappel", "Reminder"), [topicId]).catch(() => {});
   };
 
   const tick = async () => {
@@ -94,7 +95,7 @@ export const createReminders = ({
     const pending = db.prepare(`SELECT r.topic_id, r.kind, r.due_at, r.text FROM reminders r JOIN topics t ON t.id = r.topic_id
       WHERE r.fired_at IS NULL AND t.state NOT IN ('done', 'ignored')`).all();
     for (const r of pending.filter((r) => r.kind !== "prod" && Date.parse(r.due_at) <= now.getTime())) {
-      await fire(r.topic_id, r.text, r.kind === "wait" ? "À relancer" : "Rappel");
+      await fire(r.topic_id, r.text, r.kind === "wait" ? ui("À relancer", "Follow up") : ui("Rappel", "Reminder"));
     }
 
     const prod = pending.filter((r) => r.kind === "prod");
@@ -114,11 +115,11 @@ export const createReminders = ({
         const commit = await mergeCommit(url).catch(() => null);
         if (!commit || !(await contains(commit, live))) { all = false; break; }
       }
-      if (all) { await fire(r.topic_id, r.text, "En prod", { quiet: true }); shipped.push(r); }
+      if (all) { await fire(r.topic_id, r.text, ui("En prod", "In production"), { quiet: true }); shipped.push(r); }
     }
-    if (shipped.length === 1) await notify(`#${shipped[0].topic_id} · En prod`, shipped[0].text || "Rappel", [shipped[0].topic_id]).catch(() => {});
+    if (shipped.length === 1) await notify(`#${shipped[0].topic_id} · ${ui("En prod", "In production")}`, shipped[0].text || ui("Rappel", "Reminder"), [shipped[0].topic_id]).catch(() => {});
     if (shipped.length > 1) {
-      await notify(`${shipped.length} tickets en prod`, shipped.map((r) => `#${r.topic_id}${r.text ? ` ${r.text}` : ""}`).join("\n").slice(0, 240),
+      await notify(ui(`${shipped.length} tickets en prod`, `${shipped.length} tickets in production`), shipped.map((r) => `#${r.topic_id}${r.text ? ` ${r.text}` : ""}`).join("\n").slice(0, 240),
         shipped.map((r) => r.topic_id)).catch(() => {});
     }
   };

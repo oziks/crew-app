@@ -11,11 +11,11 @@ public struct RankLook {
 
   public init(rank: Int) {
     switch rank {
-    case 5: self.init("Attend", Ink.amber, live: true)
-    case 4: self.init("Échec", Ink.red, live: false)
-    case 3: self.init("Travaille", Ink.cyan, live: true)
-    case 2: self.init("Ouvert", Ink.soft, live: false)
-    default: self.init("En pause", Ink.soft, live: false)
+    case 5: self.init(AgentState.needsOk.head, Ink.amber, live: true)
+    case 4: self.init(AgentState.failed.head, Ink.red, live: false)
+    case 3: self.init(AgentState.working.head, Ink.cyan, live: true)
+    case 2: self.init(AgentState.open.head, Ink.soft, live: false)
+    default: self.init(AgentState.paused.head, Ink.soft, live: false)
     }
   }
 
@@ -56,7 +56,7 @@ public struct ActivityRow: View {
           if let ag = item.agent {
             let look = RankLook(rank: ag.rank)
             LiveDot(color: look.color, live: look.live)
-            if hover { Text("Ouvrir dans l’IDE →").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.blueLight) }
+            if hover { Text(tr("Ouvrir dans l’IDE →")).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.blueLight) }
           }
           Spacer(minLength: 8)
           Text(Clock.ago(item.date)).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
@@ -89,22 +89,22 @@ public struct SummaryCard: View {
     VStack(alignment: .leading, spacing: 10) {
       HStack(spacing: 6) {
         Image(systemName: "text.alignleft").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
-        Text("Résumé").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.faint)
+        Text(tr("Résumé")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.faint)
         if summary?.pending != false {
           ProgressView().controlSize(.mini)
-          Text(summary?.summary == nil ? "en cours…" : "mise à jour…").font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+          Text(summary?.summary == nil ? tr("en cours…") : tr("mise à jour…")).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
         }
       }
       if let text = summary?.summary {
         Text(text).font(.system(size: 13)).lineSpacing(3.5).foregroundStyle(Ink.text)
           .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
       } else if summary?.pending == false || summary == nil {
-        Text("Pas de résumé : le moteur ne répond pas.").font(.system(size: 12.5)).foregroundStyle(Ink.faint)
+        Text(tr("Pas de résumé : le moteur ne répond pas.")).font(.system(size: 12.5)).foregroundStyle(Ink.faint)
       }
       if unread, let since = summary?.since {
         // What is new: an accent bar on its left, no tinted box.
         VStack(alignment: .leading, spacing: 2) {
-          Text("Depuis ta dernière visite").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.blueLight)
+          Text(tr("Depuis ta dernière visite")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.blueLight)
           Text(since).font(.system(size: 13)).lineSpacing(3).foregroundStyle(Ink.text)
             .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
         }

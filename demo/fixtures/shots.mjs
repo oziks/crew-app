@@ -1,6 +1,6 @@
 // Tidy's screens, as the verify agent's test browser shows them: a fictional notes app rendered locally (headless
 // Chrome through the Playwright that @playwright/mcp brings, page content set inline: no server, no network).
-// Usage: node demo/fixtures/shots.mjs <out dir>
+// Usage: node demo/fixtures/shots.mjs <out dir>   (DEMO_LANG=en: Tidy in English, French by default)
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -10,8 +10,13 @@ if (!out) { console.error("usage: node demo/fixtures/shots.mjs <out dir>"); proc
 mkdirSync(out, { recursive: true });
 const req = createRequire(createRequire(import.meta.url).resolve("@playwright/mcp/package.json"));
 const { chromium } = req("playwright");
+const en = process.env.DEMO_LANG === "en";
+const t = (fr, e) => (en ? e : fr);
 
-const notes = [
+const notes = en ? [
+  ["Q1 budget", "Finance", "5 min ago"], ["Sprint 42 retro", "Team", "1 h ago"], ["Launch plan", "Product", "yesterday"],
+  ["Onboarding ideas", "Product", "yesterday"], ["Thursday recipes", "Personal", "Monday"], ["Customer interviews", "Research", "Dec 12"],
+] : [
   ["Budget Q1", "Finance", "il y a 5 min"], ["Rétro sprint 42", "Équipe", "il y a 1 h"], ["Plan de lancement", "Produit", "hier"],
   ["Idées d’onboarding", "Produit", "hier"], ["Recettes du jeudi", "Perso", "lundi"], ["Entretiens clients", "Recherche", "12 déc."],
 ];
@@ -42,9 +47,9 @@ const page = ({ menu = false, hover = false, toast = false } = {}) => `<!doctype
   .toast { position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); background: #1d1d1f; color: #fff;
     padding: 10px 16px; border-radius: 10px; font-weight: 500; }
 </style></head><body>
-<aside><div class="brand"><div class="logo"></div>Tidy</div><div class="search">Rechercher</div>
+<aside><div class="brand"><div class="logo"></div>Tidy</div><div class="search">${t("Rechercher", "Search")}</div>
 ${notes.map(([t, f, w], i) => `<div class="item${i === 0 ? " on" : ""}">${t}<small>${f} · ${w}</small></div>`).join("")}</aside>
-<main><div class="bar"><span>Finance / Budget Q1</span><div class="share"><span class="btn">Partager</span>
+<main>${en ? pageEn({ menu, hover, toast }) : `<div class="bar"><span>Finance / Budget Q1</span><div class="share"><span class="btn">Partager</span>
 ${menu ? `<div class="menu"><div class="opt${hover ? " hover" : ""}">Lien public <small>activé</small></div>
 <div class="opt">Lecture seule <small>✓</small></div><div class="opt">Inviter des membres</div></div>` : ""}</div></div>
 <h1>Budget Q1</h1><div class="meta">Modifié par Léa · il y a 5 min</div>
@@ -52,7 +57,19 @@ ${menu ? `<div class="menu"><div class="opt${hover ? " hover" : ""}">Lien public
 <table><tr><th>Poste</th><th>Janvier</th><th>Février</th><th>Mars</th></tr>
 <tr><td>Hébergement</td><td>1 240 €</td><td>1 260 €</td><td>1 300 €</td></tr>
 <tr><td>Outils</td><td>890 €</td><td>910 €</td><td>910 €</td></tr><tr><td>Recrutement</td><td>0 €</td><td>0 €</td><td>2 400 €</td></tr></table>
-${toast ? `<div class="toast">Lien copié · lecture seule</div>` : ""}</main></body></html>`;
+${toast ? `<div class="toast">Lien copié · lecture seule</div>` : ""}`}</main></body></html>`;
+// The same note in English.
+function pageEn({ menu, hover, toast }) {
+  return `<div class="bar"><span>Finance / Q1 budget</span><div class="share"><span class="btn">Share</span>
+${menu ? `<div class="menu"><div class="opt${hover ? " hover" : ""}">Public link <small>on</small></div>
+<div class="opt">Read only <small>✓</small></div><div class="opt">Invite members</div></div>` : ""}</div></div>
+<h1>Q1 budget</h1><div class="meta">Edited by Léa · 5 min ago</div>
+<p>Goal: keep tool spending under €4,000 a month, leaving room for the March hire.</p>
+<table><tr><th>Item</th><th>January</th><th>February</th><th>March</th></tr>
+<tr><td>Hosting</td><td>€1,240</td><td>€1,260</td><td>€1,300</td></tr>
+<tr><td>Tools</td><td>€890</td><td>€910</td><td>€910</td></tr><tr><td>Hiring</td><td>€0</td><td>€0</td><td>€2,400</td></tr></table>
+${toast ? `<div class="toast">Link copied · read only</div>` : ""}`;
+}
 
 // The PDF export of a note next to the « Export v2 » maquette its ticket links: what #111's agent checks before its PR.
 const pdfCheck = `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -71,7 +88,16 @@ const pdfCheck = `<!doctype html><html><head><meta charset="utf-8"><style>
   .tag { position: absolute; font-size: 10px; color: #e2683c; }
   .ok { color: #1f9d6f; font-weight: 600; }
 </style></head><body>
-<div class="col"><div class="label">budget-q1.pdf <small>aperçu de l’export, localhost:5173</small></div>
+${en ? `<div class="col"><div class="label">q1-budget.pdf <small>export preview, localhost:5173</small></div>
+<div class="sheet"><h2>Q1 budget</h2><div class="meta">Finance · exported Dec 18</div>
+<p>Goal: keep tool spending under €4,000 a month, leaving room for the March hire.</p>
+<div class="img"></div><p>Hosting €1,240 · Tools €890 · Hiring €2,400 in March.</p></div>
+<div class="ok">✓ whole image, 18 mm margins</div></div>
+<div class="col"><div class="label">“Export v2” mockup <small>PDF A4, 18 mm margins</small></div>
+<div class="sheet frame"><span class="tag" style="top:30px;left:51px">18 mm</span><span class="tag" style="top:280px;left:10px">18 mm</span>
+<h2>Note title</h2><div class="meta">Folder · exported on …</div><p>The note’s text, across the usable width.</p>
+<div class="img" style="background:#eceae5"></div><p>The image fits the page: never cut at the bottom.</p></div>
+<div class="label"><small>linked in Notion ticket #111</small></div></div>` : `<div class="col"><div class="label">budget-q1.pdf <small>aperçu de l’export, localhost:5173</small></div>
 <div class="sheet"><h2>Budget Q1</h2><div class="meta">Finance · exporté le 18 déc.</div>
 <p>Objectif : tenir les dépenses outils sous 4 000 € par mois, en gardant la marge pour le recrutement de mars.</p>
 <div class="img"></div><p>Hébergement 1 240 € · Outils 890 € · Recrutement 2 400 € en mars.</p></div>
@@ -80,7 +106,7 @@ const pdfCheck = `<!doctype html><html><head><meta charset="utf-8"><style>
 <div class="sheet frame"><span class="tag" style="top:30px;left:51px">18 mm</span><span class="tag" style="top:280px;left:10px">18 mm</span>
 <h2>Titre de la note</h2><div class="meta">Dossier · exporté le …</div><p>Texte de la note, sur la largeur utile.</p>
 <div class="img" style="background:#eceae5"></div><p>L’image tient dans la page : jamais coupée en bas.</p></div>
-<div class="label"><small>liée dans le ticket Notion #111</small></div></div>
+<div class="label"><small>liée dans le ticket Notion #111</small></div></div>`}
 </body></html>`;
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });

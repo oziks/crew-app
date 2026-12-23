@@ -71,11 +71,17 @@ cat >"$IDE2/Contents/Info.plist" <<PLIST
     <key>CFBundleURLName</key><string>local.notion-inbox.ide</string>
     <key>CFBundleURLSchemes</key><array><string>inbox-ide</string></array>
   </dict></array>
-  <key>NSAppleEventsUsageDescription</key><string>Crew ouvre GitHub et Notion dans le même onglet de Chrome à chaque fois.</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>NSAppleEventsUsageDescription</key><string>Crew opens GitHub and Notion in the same Chrome tab every time.</string>
   <key>InboxLayout</key><string>2</string>
   <key>InboxRepo</key><string>$REPO</string>
 </dict></plist>
 PLIST
+# macOS asks for the Chrome permission in the Mac's language: the French text beside the English one of Info.plist.
+mkdir -p "$IDE2/Contents/Resources/fr.lproj"
+cat >"$IDE2/Contents/Resources/fr.lproj/InfoPlist.strings" <<'STRINGS'
+"NSAppleEventsUsageDescription" = "Crew ouvre GitHub et Notion dans le même onglet de Chrome à chaque fois.";
+STRINGS
 # Its former names go once they are closed: a running app is never pulled from under the user.
 for OLD in "$HOME/Applications/Inbox IDE 2.app" "$HOME/Applications/Inbox IDE.app"; do
   [ -d "$OLD" ] || continue

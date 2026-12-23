@@ -67,16 +67,16 @@ test("prompt gives an engine agent's first message", () => {
   const run = (kind, env = {}) => spawnSync("./ticket-action.sh", ["prompt", String(id), kind], {
     encoding: "utf8", env: { ...process.env, NOTION_INBOX_DB: db.location(), ...env },
   });
-  assert.match(run("analyse").stdout, /^Analyse le ticket Notion u \(topic inbox #\d+\)/);
-  assert.match(run("analyse").stdout, /Termine en me demandant si je lance la correction\.$/);
-  assert.match(run("fix").stdout, /^Corrige le ticket Notion u \(topic inbox #\d+\)\. .*test de régression.*sans mon go\.$/);
+  assert.match(run("analyse").stdout, /^Analyse the Notion ticket u \(inbox topic #\d+\)/);
+  assert.match(run("analyse").stdout, /End by asking me whether I start the fix\.$/);
+  assert.match(run("fix").stdout, /^Fix the Notion ticket u \(inbox topic #\d+\)\. .*regression test.*without my go\.$/);
   assert.equal(run("deploy").status, 1);
   // The user's own fix command (config "commands.fix"): the fix agent starts with it and the URL, the analysis names it.
   const dir = mkdtempSync(join(tmpdir(), "inbox-config-"));
   writeFileSync(join(dir, "config.json"), JSON.stringify({ commands: { fix: "/ticket" } }));
   const own = { CREW_CONFIG: join(dir, "config.json") };
   assert.equal(run("fix", own).stdout, "/ticket u");
-  assert.match(run("analyse", own).stdout, /si je lance \/ticket\.$/);
+  assert.match(run("analyse", own).stdout, /whether I start \/ticket\.$/);
 });
 
 test("json on an empty inbox gives an empty list", () => {

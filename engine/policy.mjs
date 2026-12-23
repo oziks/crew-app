@@ -5,9 +5,10 @@
 import { isAbsolute, relative, resolve } from "node:path";
 import { homedir } from "node:os";
 import { userName } from "../config.mjs";
+import { ui } from "./texts.mjs";
 
 // The user, as the prompts name them (config "name").
-const NAME = userName();
+const NAME = userName({ fallback: "the user" });
 
 const ANSWERED = new Set(["ExitPlanMode", "AskUserQuestion"]);
 const EDITS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
@@ -85,29 +86,29 @@ export const browserDecide = (action, input = {}, page = null, sites = {}) => {
   if (action === "navigate" || (action === "tabs" && input.url)) {
     if (localUrl(input.url)) return { ask: false };
     const host = hostOf(input.url);
-    return host && (autonomous.has(host) || logged.has(host)) ? { ask: false } : { ask: true, reason: "ouvre un site hors de ta stack locale" };
+    return host && (autonomous.has(host) || logged.has(host)) ? { ask: false } : { ask: true, reason: ui("ouvre un site hors de ta stack locale", "opens a site outside your local stack") };
   }
-  if (BROWSER_HELD.has(action)) return { ask: true, reason: "envoie un fichier ou du code dans la page" };
+  if (BROWSER_HELD.has(action)) return { ask: true, reason: ui("envoie un fichier ou du code dans la page", "sends a file or code into the page") };
   if (BROWSER_READ.has(action) || page == null || localUrl(page)) return { ask: false };
   // The user logs in themselves: never a password typed by an agent on a real site.
-  if (typesPassword(action, input)) return { ask: true, deny: true, reason: `Ne tape jamais de mot de passe sur un vrai site : propose login, ${NAME} se connecte lui-même dans une fenêtre à part.` };
+  if (typesPassword(action, input)) return { ask: true, deny: true, reason: `Never type a password on a real site: propose login, ${NAME} logs in on their own in a separate window.` };
   if (autonomous.has(hostOf(page))) return { ask: false };
-  return { ask: true, reason: "agit sur un site hors de ta stack locale" };
+  return { ask: true, reason: ui("agit sur un site hors de ta stack locale", "acts on a site outside your local stack") };
 };
 
 // "allow" or "ask": the reason says why it is held, for the permission card.
 // page: where the agent's test browser is, for its browser tools.
 // sites: what the user let its browser do on other hosts (browserDecide).
 export const decide = (tool, input = {}, { cwd, page = null, sites = {} } = {}) => {
-  if (ANSWERED.has(tool)) return { ask: true, reason: "à toi de répondre" };
+  if (ANSWERED.has(tool)) return { ask: true, reason: ui("à toi de répondre", "yours to answer") };
   if (EDITS.has(tool)) {
     const path = input.file_path ?? input.notebook_path;
-    return inside(path, cwd) || scratch(path) ? { ask: false } : { ask: true, reason: "écrit hors du worktree" };
+    return inside(path, cwd) || scratch(path) ? { ask: false } : { ask: true, reason: ui("écrit hors du worktree", "writes outside the worktree") };
   }
   if (tool === "Bash") {
     for (const part of parts(input.command ?? "")) {
-      if (OUTWARD.some((r) => r.test(part))) return { ask: true, reason: "sort de ta machine ou ne se défait pas" };
-      if (wideDelete(part, cwd)) return { ask: true, reason: "supprime hors du worktree" };
+      if (OUTWARD.some((r) => r.test(part))) return { ask: true, reason: ui("sort de ta machine ou ne se défait pas", "leaves your machine or cannot be undone") };
+      if (wideDelete(part, cwd)) return { ask: true, reason: ui("supprime hors du worktree", "deletes outside the worktree") };
     }
     return { ask: false };
   }
@@ -117,10 +118,10 @@ export const decide = (tool, input = {}, { cwd, page = null, sites = {} } = {}) 
   if (tool.startsWith("mcp__browser__browser_")) return browserDecide(tool.slice("mcp__browser__browser_".length), input, page, sites);
   // Claude in Chrome drives the user's own Chrome, logged into their real accounts: every call waits for their yes. Agents test
   // in their own browser (mcp__browser__*).
-  if (tool.startsWith("mcp__claude-in-chrome__")) return { ask: true, reason: "ton Chrome, avec tes vraies sessions : ton agent a son navigateur de test" };
+  if (tool.startsWith("mcp__claude-in-chrome__")) return { ask: true, reason: ui("ton Chrome, avec tes vraies sessions : ton agent a son navigateur de test", "your Chrome, with your real sessions: your agent has its own test browser") };
   if (tool.startsWith("mcp__")) {
     const action = tool.split("__").slice(2).join("__");
-    return MCP_WRITE.test(action) ? { ask: true, reason: "écrit dans un service externe" } : { ask: false };
+    return MCP_WRITE.test(action) ? { ask: true, reason: ui("écrit dans un service externe", "writes to an external service") } : { ask: false };
   }
   return { ask: false };
 };
@@ -133,4 +134,4 @@ export const statusWrite = (tool, input = {}) => {
   const props = input.properties ?? input.data?.properties ?? input.data ?? {};
   return typeof props === "object" && Object.keys(props).some((k) => /status|statut|lifecycle/i.test(k));
 };
-export const STATUS_WRITE_DENIED = `Le statut Notion du ticket, c'est Crew qui le gère : il le passe en cours au lancement et propose la revue et le déploiement à ${NAME} en cartes. Ne l'écris pas toi-même ; tes autres champs (RCA, Owners, PR liées) restent permis, sans ce statut.`;
+export const STATUS_WRITE_DENIED = `The ticket's Notion status is Crew's to manage: it moves it to in progress at launch and proposes the review and the deploy to ${NAME} as cards. Do not write it yourself; your other fields (RCA, Owners, linked PRs) stay allowed, without that status.`;

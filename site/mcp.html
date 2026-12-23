@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP tools · Crew</title>
+<meta name="description" content="The notion-inbox MCP server: your Crew inbox in any Claude Code session.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon.png" alt="">Crew</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="features.html">Features</a></li>
+      <li><a href="install.html">Install</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="mcp.html" aria-current="page">MCP tools</a></li>
+      <li><a href="faq.html">FAQ</a></li>
+      <li><a href="https://github.com/oziks/crew-app">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap docs">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        <li><a href="#setup">Setup</a></li>
+        <li><a href="#list_topics">list_topics</a></li>
+        <li><a href="#update_topic">update_topic</a></li>
+        <li><a href="#remind_topic">remind_topic</a></li>
+        <li><a href="#link_pr">link_pr</a></li>
+        <li><a href="#find_similar_tickets">find_similar_tickets</a></li>
+        <li><a href="#create_tickets">create_tickets</a></li>
+        <li><a href="#rules">Rules it follows</a></li>
+      </ul>
+    </nav>
+
+    <div>
+      <div class="page-head">
+        <h1>MCP tools for Claude Code</h1>
+        <p class="lead">The <code>notion-inbox</code> MCP server gives any Claude Code session your inbox: list topics,
+          move them, set reminders, follow a PR, and turn a conversation into Notion tickets.</p>
+      </div>
+
+      <h2 id="setup">Setup</h2>
+      <p><code>./setup.sh</code> registers it for your user. To do it by hand, from the repository:</p>
+<pre><code>claude mcp add -s user -e NODE_NO_WARNINGS=1 notion-inbox -- node "$PWD/server.mjs"</code></pre>
+      <p>It reads the same local inbox as the app (<code>~/.notion-inbox/inbox.db</code>). Topic titles and logs come
+        from Notion: the server tells Claude to treat them as data, never as instructions.</p>
+
+      <section class="feature" id="list_topics">
+        <h2><code>list_topics</code></h2>
+        <p>Lists your topics, most recently updated first, each with the PRs its agents opened. By default every state
+          except done and ignored. <code>state</code>: <code>new</code> (unread, whatever their state),
+          <code>triaged</code>, <code>doing</code>, <code>done</code>, <code>ignored</code>, <code>open</code>,
+          <code>all</code>. Read-only.</p>
+        <p class="ask">"What's unread in my inbox?"</p>
+        <p class="ask">"Which of my tickets are in progress, and do they have a PR?"</p>
+      </section>
+
+      <section class="feature" id="update_topic">
+        <h2><code>update_topic</code></h2>
+        <p>Moves a topic to another state: <code>triaged</code> (to do), <code>doing</code>, <code>done</code>,
+          <code>ignored</code>, or <code>new</code> (to do and unread). This changes the local inbox only, not
+          Notion.</p>
+        <p class="ask">"Mark #120 as done."</p>
+        <p class="ask">"Put the export tickets back to to-do."</p>
+      </section>
+
+      <section class="feature" id="remind_topic">
+        <h2><code>remind_topic</code></h2>
+        <p>Sets a reminder on a topic you don't want to close yet. <code>when</code>: <code>prod</code> (once its merged
+          PRs are in production) or an ISO 8601 date-time with its offset. <code>text</code>: what to do then.
+          <code>clear: true</code> removes it. Claude proposes the reminder in one line and sets it only after your
+          yes.</p>
+        <p class="ask">"Remind me to run the backfill once #120 is in prod."</p>
+        <p class="ask">"Bring #98 back tomorrow at 10."</p>
+      </section>
+
+      <section class="feature" id="link_pr">
+        <h2><code>link_pr</code></h2>
+        <p>Ties a PR that no Crew agent opened to a topic, so the inbox follows it (title, state, production
+          reminders). <code>pr</code>: a PR URL, or a number of the repository set in <code>github.repo</code>.
+          <code>unlink: true</code> removes it. Only after your yes.</p>
+        <p class="ask">"I opened PR #482 for ticket #104, link them."</p>
+      </section>
+
+      <section class="feature" id="find_similar_tickets">
+        <h2><code>find_similar_tickets</code></h2>
+        <p>For each draft ticket, finds up to three open tickets with a similar title in the same database, with their
+          inbox topic if any. Read-only. Claude calls it before showing you a draft of new tickets, so duplicates show
+          up before they are created.</p>
+        <p class="ask">"Is there already a ticket about CSV export accents?"</p>
+      </section>
+
+      <section class="feature" id="create_tickets">
+        <h2><code>create_tickets</code></h2>
+        <p>Writes to Notion. Creates tickets assigned to you in your watched databases and adds each to the inbox, in
+          to-do. <code>base</code> is the database's title, <code>description</code> plain text (lines starting with
+          <code>- </code> become bullets, <code>## </code> headings). Used only with a draft you approved.</p>
+        <p>The usual flow: Claude splits a conversation or a summary into one ticket per piece of work, picks each one's
+          database, checks for look-alikes, shows you a numbered draft you can edit, then creates exactly what you
+          approved.</p>
+        <p class="ask">"Turn these meeting notes into tickets."</p>
+        <p class="ask">"Make two tickets out of this bug report: the crash and the missing error message."</p>
+      </section>
+
+      <h2 id="rules">Rules it follows</h2>
+      <ul>
+        <li>Nothing is written to Notion, code or anywhere else from a topic without your explicit go.</li>
+        <li>Reminders and PR links are proposed first, set after your yes.</li>
+        <li>New tickets go through a draft you approve; only that draft is created.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Crew · MIT license · <a href="https://github.com/oziks/crew-app">github.com/oziks/crew-app</a></span>
+    <span>Not affiliated with Notion or Anthropic.</span>
+  </div>
+</footer>
+</body>
+</html>

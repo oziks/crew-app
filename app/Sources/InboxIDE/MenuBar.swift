@@ -83,16 +83,16 @@ final class MenuBar: NSObject, NSMenuDelegate {
   func menuNeedsUpdate(_ menu: NSMenu) {
     menu.removeAllItems()
     if !model.connected {
-      menu.addItem(header("Moteur arrêté"))
-      menu.addItem(action("Relancer le moteur") { Self.restartEngine() })
+      menu.addItem(header(tr("Moteur arrêté")))
+      menu.addItem(action(tr("Relancer le moteur")) { Self.restartEngine() })
       menu.addItem(.separator())
     }
-    menu.addItem(action("Demander à Crew…", key: "j") { [model] in Self.front(); model.openAssistant() })
+    menu.addItem(action(tr("Demander à Crew…"), key: "j") { [model] in Self.front(); model.openAssistant() })
 
     menu.addItem(.separator())
     let rows = waitingRows
-    menu.addItem(header(rows.isEmpty ? "À moi" : "À moi · \(rows.count)"))
-    if rows.isEmpty { menu.addItem(note("Rien ne t’attend")) }
+    menu.addItem(header(rows.isEmpty ? tr("À moi") : tr("À moi · %d", rows.count)))
+    if rows.isEmpty { menu.addItem(note(tr("Rien ne t’attend"))) }
     for row in rows {
       menu.addItem(action("#\(row.topic.id) · \(row.line)") { [model] in
         Self.front(); model.openTicket(row.topic.id, toRequest: true)
@@ -102,7 +102,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     let ready = model.topics.compactMap { t in DailyBrief.ready(t).map { (t, $0) } }
     if !ready.isEmpty {
       menu.addItem(.separator())
-      menu.addItem(header("Prêtes à merger"))
+      menu.addItem(header(tr("Prêtes à merger")))
       for (t, pr) in ready {
         menu.addItem(action("#\(pr.number) · \(pr.title ?? t.bareTitle)  ↗") {
           if let url = URL(string: pr.url) { NSWorkspace.shared.open(url) }
@@ -113,7 +113,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     let unread = model.count(.new)
     if unread > 0 {
       menu.addItem(.separator())
-      menu.addItem(action(unread == 1 ? "1 nouveau ticket pour toi" : "\(unread) nouveaux tickets pour toi") { [model] in
+      menu.addItem(action(unread == 1 ? tr("1 nouveau ticket pour toi") : tr("%d nouveaux tickets pour toi", unread)) { [model] in
         Self.front(); model.setScope(.new)
       })
     }
@@ -121,7 +121,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     let busy = working.sorted { ($0.startedDate ?? .distantPast) < ($1.startedDate ?? .distantPast) }
     if !busy.isEmpty {
       menu.addItem(.separator())
-      menu.addItem(header("Au travail · \(busy.count)"))
+      menu.addItem(header(tr("Au travail · %d", busy.count)))
       for a in busy.prefix(3) {
         let since = (Clock.parse(a.statusAt ?? a.startedAt)).map { "  " + Clock.ago($0) } ?? ""
         let what = a.suite ?? model.title(a)
@@ -130,12 +130,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
           if let t = a.topicId { model.pendingAgent[t] = a.id; model.openTicket(t, toRequest: false) } else { model.open(page: .pilot(a.id)) }
         })
       }
-      if busy.count > 3 { menu.addItem(note("+\(busy.count - 3) autres")) }
+      if busy.count > 3 { menu.addItem(note(tr("+%d autres", busy.count - 3))) }
     }
 
     menu.addItem(.separator())
-    menu.addItem(action("Ouvrir Crew") { Self.front() })
-    menu.addItem(action("Quitter Crew", key: "q") { NSApp.terminate(nil) })
+    menu.addItem(action(tr("Ouvrir Crew")) { Self.front() })
+    menu.addItem(action(tr("Quitter Crew"), key: "q") { NSApp.terminate(nil) })
   }
 
   func header(_ title: String) -> NSMenuItem {

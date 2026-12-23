@@ -13,6 +13,7 @@
 // Only a hash of the token is kept, and Crew lists the phones and removes one.
 import { createServer as createHttp } from "node:http";
 import { createServer as createHttps } from "node:https";
+import { ui } from "./texts.mjs";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -72,21 +73,21 @@ export const createPhones = (db, { now = () => Date.now() } = {}) => {
       return { code: value, expires_at: new Date(code.until).toISOString() };
     },
     // The code traded for a token, once. A wrong code counts against the minute's five tries.
-    pair(given, name = "Téléphone") {
+    pair(given, name = ui("Téléphone", "Phone")) {
       tries = tries.filter((t) => now() - t < 60_000);
-      if (tries.length >= 5) throw Object.assign(new Error("Trop d'essais : attends une minute."), { status: 429 });
+      if (tries.length >= 5) throw Object.assign(new Error(ui("Trop d'essais : attends une minute.", "Too many tries: wait a minute.")), { status: 429 });
       const ok = code && now() < code.until && typeof given === "string"
         && given.trim().toUpperCase().length === code.value.length
         && timingSafeEqual(Buffer.from(given.trim().toUpperCase()), Buffer.from(code.value));
       if (!ok) {
         tries.push(now());
-        throw Object.assign(new Error("Code invalide ou expiré : demande-en un nouveau dans Crew."), { status: 403 });
+        throw Object.assign(new Error(ui("Code invalide ou expiré : demande-en un nouveau dans Crew.", "Invalid or expired code: ask Crew for a new one.")), { status: 403 });
       }
       code = null;
       const token = randomBytes(32).toString("base64url");
       const at = new Date(now()).toISOString();
       const { lastInsertRowid } = db.prepare("INSERT INTO phones (name, token_hash, paired_at, seen_at) VALUES (?, ?, ?, ?)")
-        .run(String(name).slice(0, 60) || "Téléphone", hash(token), at, at);
+        .run(String(name).slice(0, 60) || ui("Téléphone", "Phone"), hash(token), at, at);
       return { token, id: Number(lastInsertRowid) };
     },
     // The phone a token belongs to, its last visit noted; null: none (removed, or never paired).
@@ -133,10 +134,10 @@ export const notice = (engine, e) => {
   const a = engine.db.prepare("SELECT a.kind, a.topic_id, t.title FROM agents a LEFT JOIN topics t ON t.id = a.topic_id WHERE a.id = ?").get(e.agent_id) ?? {};
   const d = e.data ?? {};
   const line = (x, n = 110) => { const t = String(x ?? "").replace(/\s+/g, " ").trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
-  const body = d.tool === "AskUserQuestion" ? `Question : ${line(d.input?.questions?.[0]?.question)}`
-    : d.tool === "ExitPlanMode" ? "Un plan attend ton accord"
-    : d.tool === "Bash" ? `Autorisation : ${line(d.input?.command)}`
-    : `Autorisation : ${d.tool}${d.reason ? ` (${d.reason})` : ""}`;
+  const body = d.tool === "AskUserQuestion" ? ui(`Question : ${line(d.input?.questions?.[0]?.question)}`, `Question: ${line(d.input?.questions?.[0]?.question)}`)
+    : d.tool === "ExitPlanMode" ? ui("Un plan attend ton accord", "A plan waits for your approval")
+    : d.tool === "Bash" ? ui(`Autorisation : ${line(d.input?.command)}`, `Permission: ${line(d.input?.command)}`)
+    : ui(`Autorisation : ${d.tool}${d.reason ? ` (${d.reason})` : ""}`, `Permission: ${d.tool}${d.reason ? ` (${d.reason})` : ""}`);
   const who = a.topic_id ? `#${a.topic_id} ${line(a.title, 60)}` : a.kind === "assistant" ? "Assistant" : `Agent ${e.agent_id}`;
   const waiting = engine.list().reduce((n, x) => n + (x.status === "ended" ? 0 : x.pending.length), 0);
   return { title: who, body, tag: `${e.agent_id}:${d.request_id}`, badge: waiting, url: `/#${e.agent_id}:${d.request_id}` };
@@ -173,7 +174,7 @@ export const phoneHandler = (engine, phones, { publicKey = null, peer = localPee
       return send(res, 201, phones.pair(code, name));
     }
     const phone = phones.check((req.headers.authorization ?? "").replace(/^Bearer /, ""));
-    if (!phone) return send(res, 401, { error: "Ce téléphone n'est plus appairé : refais l'appairage depuis Crew." });
+    if (!phone) return send(res, 401, { error: ui("Ce téléphone n'est plus appairé : refais l'appairage depuis Crew.", "This phone is no longer paired: pair it again from Crew.") });
     if (req.method === "GET" && p === "/api/feed") return send(res, 200, feed(engine));
     if (req.method === "GET" && p === "/api/push") return send(res, 200, { key: publicKey, on: Boolean(phones.list().find((x) => x.id === phone.id)?.notifies) });
     if (req.method === "PUT" && p === "/api/push") {
@@ -188,7 +189,7 @@ export const phoneHandler = (engine, phones, { publicKey = null, peer = localPee
     if (req.method === "POST" && m) {
       const { allow, message, input } = await body(req);
       // Never "toujours autoriser" from the phone: a standing rule is set in Crew, where its scope shows.
-      engine.answer(Number(m[1]), m[2], { allow: Boolean(allow), message: message ? `${message} (depuis le téléphone)` : null, input: input ?? undefined });
+      engine.answer(Number(m[1]), m[2], { allow: Boolean(allow), message: message ? `${message} (from the phone)` : null, input: input ?? undefined });
       return send(res, 202, { ok: true });
     }
     return send(res, 404, { error: "not found" });

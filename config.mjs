@@ -1,6 +1,7 @@
 // Crew's own settings, one JSON file: ~/.notion-inbox/config.json (CREW_CONFIG points elsewhere). setup.sh writes it;
 // config.example.json lists every key. An environment variable of the same meaning wins over the file, so tests and
 // one-off runs set what they need without touching it.
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -43,7 +44,6 @@ export const applyConfig = (cfg = readConfig()) => {
   return cfg;
 };
 
-// The user's first name, as the prompts and messages call them: the environment, else the file's "name".
 // One key's value: its environment variable, else the file's (read now, so it holds before applyConfig ran); undefined
 // when neither is set.
 export const configured = (key) => {
@@ -73,6 +73,30 @@ export const repoDir = ({ required = false } = {}) => {
 };
 export const baseBranch = () => process.env.NOTION_INBOX_BRANCH || "main";
 export const worktreesDir = () => home(process.env.NOTION_INBOX_WORKTREES) || join(homedir(), "Projects", "worktree");
+
+// The language agents answer in: "en" unless config "aiLanguage" (CREW_AI_LANGUAGE) is "fr". The prompts themselves
+// are English; this only says which language to talk to the user in.
+export const LANGUAGES = ["en", "fr"];
+export const aiLanguage = () => {
+  const v = (process.env.CREW_AI_LANGUAGE || configured("aiLanguage") || "en").toLowerCase();
+  return LANGUAGES.includes(v) ? v : "en";
+};
+
+// The language of what Crew itself shows the user (errors, cards, notifications, journal lines), as the app's L10n:
+// config "language" (CREW_LANGUAGE) when "fr" or "en", else the Mac's (French when its first language is French).
+export const parseAppleLanguages = (out) => String(out ?? "").match(/[A-Za-z]{2,3}(?:[-_][\w-]+)?/)?.[0] ?? "";
+let mac;
+export const macLanguage = (read = () => execFileSync("defaults", ["read", "-g", "AppleLanguages"], { encoding: "utf8", timeout: 2000 })) => {
+  if (mac === undefined) {
+    try { mac = parseAppleLanguages(read()).toLowerCase().startsWith("fr") ? "fr" : "en"; } catch { mac = "en"; }
+  }
+  return mac;
+};
+export const resetMacLanguage = () => void (mac = undefined);
+export const uiLanguage = ({ system = macLanguage } = {}) => {
+  const v = (process.env.CREW_LANGUAGE || configured("language") || "").toLowerCase();
+  return LANGUAGES.includes(v) ? v : system();
+};
 
 // The settings' starting values from the file ("settings": {"github.rereview": "…"}), over the built-in defaults.
 export const settingDefaults = (cfg = readConfig()) => cfg.settings ?? {};

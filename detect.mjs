@@ -1,3 +1,5 @@
+import { ui } from "./engine/texts.mjs";
+
 const STATUS_NAME = /status|lifecycle/i;
 
 const propValue = (p) => {
@@ -51,22 +53,24 @@ export const detect = ({ page, prev, comments = [], userId, watchedDbs = [], sin
 
   if (!prev) {
     if (watched && inSquad(page, squad) && since && page.created_time > since && page.created_by?.id !== userId && !mine) {
-      events.push({ kind: "new_ticket", detail: `Nouveau ticket ${squad}, pas assigné à toi` });
+      events.push({ kind: "new_ticket", detail: ui(`Nouveau ticket ${squad}, pas assigné à toi`, `New ${squad} ticket, not assigned to you`) });
     }
-    if (mine && page.created_by?.id !== userId) events.push({ kind: "assigned", detail: "Assigné à toi" });
+    if (mine && page.created_by?.id !== userId) events.push({ kind: "assigned", detail: ui("Assigné à toi", "Assigned to you") });
     // A ticket the user created (or an agent created for them) and is on: into the queue, read, no notification.
     if (mine && watched && page.created_by?.id === userId) {
       const on = Object.entries(cur).filter(([, p]) => p.type === "people" && p.value.includes(userId)).map(([name]) => name);
-      events.push({ kind: "assigned", detail: `Créé par toi, tu es dessus (${on.join(", ")})`, silent: true });
+      events.push({ kind: "assigned", detail: ui(`Créé par toi, tu es dessus (${on.join(", ")})`, `Created by you, you are on it (${on.join(", ")})`), silent: true });
     }
   } else {
     for (const [name, p] of Object.entries(cur)) {
       const before = prev[name]?.value;
       if (p.type === "people" && p.value.includes(userId) && !(before ?? []).includes(userId)) {
-        events.push(byMe ? { kind: "assigned", detail: `Tu t'es mis dessus (${name})`, silent: true } : { kind: "assigned", detail: `Assigné à toi (${name})` });
+        events.push(byMe ? { kind: "assigned", detail: ui(`Tu t'es mis dessus (${name})`, `You put yourself on it (${name})`), silent: true }
+          : { kind: "assigned", detail: ui(`Assigné à toi (${name})`, `Assigned to you (${name})`) });
       }
       if (mine && !byMe && p.type !== "people" && STATUS_NAME.test(name) && before !== undefined && before !== p.value) {
-        events.push({ kind: "status", detail: `Statut de ton ticket, ${name} : ${before ?? "vide"} → ${p.value ?? "vide"}`, to: p.value ?? null });
+        const empty = ui("vide", "empty");
+        events.push({ kind: "status", detail: ui(`Statut de ton ticket, ${name} : ${before ?? empty} → ${p.value ?? empty}`, `Status of your ticket, ${name}: ${before ?? empty} → ${p.value ?? empty}`), to: p.value ?? null });
       }
     }
   }
@@ -74,8 +78,8 @@ export const detect = ({ page, prev, comments = [], userId, watchedDbs = [], sin
   for (const c of comments) {
     if (c.created_by?.id === userId) continue;
     const text = (c.rich_text ?? []).map((r) => r.plain_text).join("").slice(0, 300);
-    if (mentions(c, userId)) events.push({ kind: "mention", detail: `Tu es mentionné : ${text}` });
-    else if (mine) events.push({ kind: "comment", detail: `Commentaire sur ton ticket : ${text}` });
+    if (mentions(c, userId)) events.push({ kind: "mention", detail: ui(`Tu es mentionné : ${text}`, `You are mentioned: ${text}`) });
+    else if (mine) events.push({ kind: "comment", detail: ui(`Commentaire sur ton ticket : ${text}`, `Comment on your ticket: ${text}`) });
   }
   return { events, snapshot: cur, mine };
 };
@@ -102,13 +106,14 @@ export const backfillEvents = ({ page, comments = [], userId, since }) => {
   const cur = snapshot(page);
   const on = Object.entries(cur).filter(([, p]) => p.type === "people" && p.value.includes(userId)).map(([name]) => name);
   if (on.length && !isClosed(page)) {
-    const status = Object.entries(cur).filter(([name, p]) => MAIN_STATUS.test(name) && p.value).map(([name, p]) => `${name} : ${p.value}`);
-    events.push({ kind: "assigned", detail: `Historique, tu es sur ce ticket (${on.join(", ")})${status.length ? `, ${status.join(", ")}` : ""}` });
+    const status = Object.entries(cur).filter(([name, p]) => MAIN_STATUS.test(name) && p.value).map(([name, p]) => `${name}${ui(" : ", ": ")}${p.value}`);
+    const more = status.length ? `, ${status.join(", ")}` : "";
+    events.push({ kind: "assigned", detail: ui(`Historique, tu es sur ce ticket (${on.join(", ")})${more}`, `History, you are on this ticket (${on.join(", ")})${more}`) });
   }
   for (const c of comments) {
     if (c.created_by?.id === userId || c.created_time < since || !mentions(c, userId)) continue;
     const text = (c.rich_text ?? []).map((r) => r.plain_text).join("").slice(0, 300);
-    events.push({ kind: "mention", detail: `Historique, tu es mentionné le ${c.created_time.slice(0, 10)} : ${text}` });
+    events.push({ kind: "mention", detail: ui(`Historique, tu es mentionné le ${c.created_time.slice(0, 10)} : ${text}`, `History, you were mentioned on ${c.created_time.slice(0, 10)}: ${text}`) });
   }
   return events;
 };

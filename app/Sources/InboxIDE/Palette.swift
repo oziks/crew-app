@@ -27,7 +27,7 @@ extension IDEModel {
     let filters = paletteSuggestions
     let groups = Palette.groups(query: paletteQuery, actions: paletteActionHits, recent: recentHits, topics: topics,
                                 agents: paletteAgents, spaces: Self.spacePlaces, settings: Self.settingsPlaces)
-    return (filters.isEmpty ? [] : [PaletteSection(title: "Filtres", rows: filters.map { .suggestion($0) })])
+    return (filters.isEmpty ? [] : [PaletteSection(title: tr("Filtres"), rows: filters.map { .suggestion($0) })])
       + groups.map { PaletteSection(title: $0.title, rows: $0.hits.map { .hit($0) }) }
   }
 
@@ -57,13 +57,13 @@ extension IDEModel {
     case .pilot(let id):
       let a = agent(id)
       return Palette.Hit(id: "tab:" + p.key, target: .pilot(id), title: pageTitle(p), detail: a.map(stateLabel) ?? "",
-                         kind: a?.kind == "tickets" ? "Brouillon" : "Pilote", symbol: "point.3.connected.trianglepath.dotted")
+                         kind: a?.kind == "tickets" ? tr("Brouillon") : tr("Pilote"), symbol: "point.3.connected.trianglepath.dotted")
     case .space(let s):
-      return Palette.Hit(id: "tab:" + p.key, target: .space(s.rawValue), title: pageTitle(p), kind: "Espace", symbol: s.symbol)
+      return Palette.Hit(id: "tab:" + p.key, target: .space(s.rawValue), title: pageTitle(p), kind: tr("Espace"), symbol: s.symbol)
     case .settings:
-      return Palette.Hit(id: "tab:" + p.key, target: .settings(nil), title: "Réglages", kind: "Réglage", symbol: "gearshape")
+      return Palette.Hit(id: "tab:" + p.key, target: .settings(nil), title: tr("Réglages"), kind: tr("Réglage"), symbol: "gearshape")
     case .network:
-      return Palette.Hit(id: "tab:" + p.key, target: .space("network"), title: "Network", kind: "Espace", symbol: "circle.hexagonpath")
+      return Palette.Hit(id: "tab:" + p.key, target: .space("network"), title: "Network", kind: tr("Espace"), symbol: "circle.hexagonpath")
     }
   }
 
@@ -71,20 +71,20 @@ extension IDEModel {
   var paletteAgents: [Palette.AgentEntry] {
     agents.map { a in
       Palette.AgentEntry(id: a.id, topicId: a.topicId, kind: a.kind, name: a.kind == "assistant" ? conversationTitle(a) : title(a),
-                         state: a.kind == "assistant" ? (a.status == "ended" ? "archivée" : Conversations.when(a.lastDate ?? a.startedDate)) : stateLabel(a),
+                         state: a.kind == "assistant" ? (a.status == "ended" ? tr("archivée") : Conversations.when(a.lastDate ?? a.startedDate)) : stateLabel(a),
                          live: a.status != "ended")
     }
   }
 
-  static let spacePlaces: [Palette.Place] = Scope.allCases.map { s in
-    let words: [Scope: String] = [.waiting: "t'attend attend waiting", .later: "rappels later", .prs: "pull requests",
-                                  .pilots: "piloter depiler", .drafts: "nouveaux tickets"]
+  static var spacePlaces: [Palette.Place] { Scope.allCases.map { s in
+    let words: [Scope: String] = [.waiting: "t'attend attend waiting", .later: "rappels later reminders", .prs: "pull requests",
+                                  .pilots: "piloter depiler pilots queue", .drafts: "nouveaux tickets drafts new"]
     return Palette.Place(target: .space(s.rawValue), title: s.title, detail: s.isTickets ? "Tickets" : "",
                          words: (s.isTickets ? "tickets " : "") + (words[s] ?? ""), symbol: s.symbol)
-  } + [Palette.Place(target: .space("network"), title: "Network", detail: "", words: "reseau graphe live agents carte", symbol: "circle.hexagonpath")]
+  } + [Palette.Place(target: .space("network"), title: "Network", detail: "", words: "reseau graphe live agents carte network graph map", symbol: "circle.hexagonpath")] }
 
   // The settings' tab, its groups and sections, by their titles on the page (InboxCore SettingsMap).
-  static let settingsPlaces: [Palette.Place] = SettingsMap.places
+  static var settingsPlaces: [Palette.Place] { SettingsMap.places }
 
   // A ticket's state as the rows' dot; an agent's as its tab's.
   func paletteDot(_ h: Palette.Hit) -> Color? {
@@ -155,7 +155,7 @@ extension IDEModel {
     if front { open(page: p); return }
     let already = pages.contains(p) || page == p
     place(p)
-    flash(already ? "Déjà ouvert : \(pageTitle(p))" : "Ouvert derrière : \(pageTitle(p))")
+    flash(already ? tr("Déjà ouvert : %@", pageTitle(p)) : tr("Ouvert derrière : %@", pageTitle(p)))
   }
 }
 
@@ -180,7 +180,7 @@ struct CommandPalette: View {
           ScrollView {
             VStack(alignment: .leading, spacing: 1) {
               if sections.isEmpty {
-                Text(model.paletteQuery.isEmpty ? "Rien à proposer ici." : "Rien pour « \(model.paletteQuery) »")
+                Text(model.paletteQuery.isEmpty ? tr("Rien à proposer ici.") : tr("Rien pour « %@ »", model.paletteQuery))
                   .font(.system(size: 12.5)).foregroundStyle(Ink.faint).padding(.horizontal, 10).frame(height: 34)
               }
               let starts = Self.starts(sections)
@@ -215,7 +215,7 @@ struct CommandPalette: View {
   }
 
   var prompt: String {
-    model.target.map { "Actions sur #\($0.id), ticket, agent, PR, espace…" } ?? "Ticket, agent, PR, espace, réglage…"
+    model.target.map { tr("Actions sur #%d, ticket, agent, PR, espace…", $0.id) } ?? tr("Ticket, agent, PR, espace, réglage…")
   }
 
   static func starts(_ sections: [IDEModel.PaletteSection]) -> [Int] {
@@ -270,11 +270,11 @@ struct PaletteRowView: View {
   var fields: Fields {
     switch row {
     case .suggestion(let s):
-      return Fields(symbol: "line.3.horizontal.decrease", title: s.label, detail: s.hint, kind: "Filtre", mono: true, hints: [("⇥", "compléter")])
+      return Fields(symbol: "line.3.horizontal.decrease", title: s.label, detail: s.hint, kind: tr("Filtre"), mono: true, hints: [("⇥", tr("compléter"))])
     case .hit(let h):
-      let opens: [(String, String)] = [("↵", "ouvrir"), ("⌘↵", "derrière")]
+      let opens: [(String, String)] = [("↵", tr("ouvrir")), ("⌘↵", tr("derrière"))]
       // The suggested step's own key is ↵: said by the hint on the row under the cursor, never twice.
-      if case .action = h.target { return Fields(symbol: h.symbol, title: h.title, detail: h.detail, kind: "", key: h.key == "↵" ? "" : h.key, hints: [("↵", "faire")]) }
+      if case .action = h.target { return Fields(symbol: h.symbol, title: h.title, detail: h.detail, kind: "", key: h.key == "↵" ? "" : h.key, hints: [("↵", tr("faire"))]) }
       return Fields(symbol: h.symbol, title: h.title, detail: h.detail, kind: h.kind, dot: model.paletteDot(h), hints: opens)
     }
   }

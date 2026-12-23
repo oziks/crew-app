@@ -88,7 +88,7 @@ test("bases by id or name", () => {
   assert.equal(resolveBase(BASES, "roadmap").id, "db2");
   assert.equal(resolveBase(BASES, " Stories ").id, "db1");
   assert.equal(resolveBase(BASES, "db2").id, "db2");
-  assert.throws(() => resolveBase(BASES, "Errors"), /Base inconnue « Errors » : Stories, Product Roadmap/);
+  assert.throws(() => resolveBase(BASES, "Errors"), /Unknown base "Errors": Stories, Product Roadmap/);
 });
 
 test("similar ranks the base's open tickets by shared title words, with their inbox topic", async () => {
@@ -118,7 +118,7 @@ test("createMany creates each ticket with its description, and reports a failing
     tickets: [{ base: "Errors", title: "Nope" }, { base: "stories", title: "Fix the export", description: "- step one" }],
   });
   assert.deepEqual(results, [
-    { ok: false, title: "Nope", error: "Base inconnue « Errors » : Stories, Product Roadmap." },
+    { ok: false, title: "Nope", error: "Unknown base \"Errors\": Stories, Product Roadmap." },
     { ok: true, base: "Stories", topic: 1, title: "Fix the export", url: `https://www.notion.so/${ID}` },
   ]);
   assert.equal(calls.find(([p]) => p === "pages")[1].children[0].bulleted_list_item.rich_text[0].text.content, "step one");

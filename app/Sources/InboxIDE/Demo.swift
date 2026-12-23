@@ -314,7 +314,7 @@ final class Director {
     await until(1) { model.composerFocused }
     if !model.composerFocused { model.focusComposer += 1; await until(2) { model.composerFocused } }
     guard model.composerFocused else { say("sync: the composer has no focus"); exit(3) }
-    await type("Rappelle-moi demain 10h de vérifier #468 en prod.", brisk: true)
+    await type(Self.remindAsk, brisk: true)
     await sleep(0.6)
     await key("\r", 36, label: "↵")
     await idle { await until(8) { model.agent(46)?.openProposals.count == 2 } }
@@ -414,9 +414,17 @@ final class Director {
     await sleep(4.0)
   }
 
-  // The intents typed on camera: short, the agents do the thinking.
-  static let fixBrief = "Nos clients l’ouvrent dans Excel FR."
-  static let pilotBrief = "Dépile la file Export. Vérifie chaque rendu contre la maquette Export v2 du ticket."
+  // The intents typed on camera: short, the agents do the thinking. In the app's language, as the demo's content
+  // (demo/fixtures, DEMO_LANG); the pilot's plan starts with planAnchor's words (demo/fixtures/script.mjs).
+  static var en: Bool { L10n.isEnglish }
+  static var fixBrief: String { en ? "Our customers open it in French Excel." : "Nos clients l’ouvrent dans Excel FR." }
+  static var pilotBrief: String {
+    en ? "Work through the Export queue. Check each render against the ticket’s Export v2 mockup."
+      : "Dépile la file Export. Vérifie chaque rendu contre la maquette Export v2 du ticket."
+  }
+  static var remindAsk: String { en ? "Remind me tomorrow 10am to check #468 in prod." : "Rappelle-moi demain 10h de vérifier #468 en prod." }
+  static var go: String { en ? "Go." : "Vas-y." }
+  static var planAnchor: String { en ? "text-Plan for the" : "text-Plan pour le" }
 
   // A pilot on the Export queue: the user's intent typed, the pilot reads the queue, the Notion pages and the code, proposes
   // waves and waits; the user's go launches wave 1. Then #111's agent checks its PDF against the maquette in its test
@@ -440,9 +448,9 @@ final class Director {
     await glide(to: CGPoint(x: 1000, y: 640), duration: 1.0)
     let pilotId = model.pilots.first?.id
     // The plan, proposed: read before the go.
-    await idle { await until(25) { DemoAnchors.frames["text-Plan pour le"] != nil } }
+    await idle { await until(25) { DemoAnchors.frames[Self.planAnchor] != nil } }
     await sleep(0.6)
-    zoom(find("text-Plan pour le")?.insetBy(dx: -40, dy: -40), hold: 5.0, "Le plan du pilote")
+    zoom(find(Self.planAnchor)?.insetBy(dx: -40, dy: -40), hold: 5.0, "Le plan du pilote")
     await sleep(5.2)
     // The user's go, in the pilot's composer: ↵ sends it.
     await glide(to: find("composer"), dx: -120, duration: 1.0)
@@ -451,7 +459,7 @@ final class Director {
     if !model.composerFocused { say("pilot: click missed the composer at \(find("composer").map { "\($0)" } ?? "nil")"); model.focusComposer += 1 }
     await until(2) { model.composerFocused }
     guard model.composerFocused else { say("pilot: the composer has no focus"); exit(3) }
-    await type("Vas-y.", brisk: true)
+    await type(Self.go, brisk: true)
     await sleep(0.5)
     await key("\r", 36, label: "↵")
     await idle { await until(20) { model.agents.contains { $0.topicId == 111 && $0.parentId != nil } } }

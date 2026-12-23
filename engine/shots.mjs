@@ -5,6 +5,7 @@
 // prompt of its turn: the message that started it (the user's, Crew's or a pilot's; the opening context before any).
 import { existsSync } from "node:fs";
 import { pageUrl } from "./browser.mjs";
+import { ui } from "./texts.mjs";
 
 const BROWSER = "mcp__browser__browser_";
 const PROMPT = 90; // a prompt in one line: what the viewer says under its title
@@ -23,17 +24,20 @@ const firstLine = (s) => {
 // What a browser call did, in a line: the caption's step. null: a call that shows nothing (a snapshot, a resize…).
 export const stepOf = (name, input = {}) => {
   switch (name.slice(BROWSER.length)) {
-    case "navigate": return "Ouvre la page";
-    case "navigate_back": return "Revient à la page précédente";
-    case "click": return input.doubleClick ? `Double-clic sur « ${quote(input.element)} »` : `Clic sur « ${quote(input.element)} »`;
-    case "type": return `Saisit « ${quote(input.text, 40)} »${input.element ? ` dans ${quote(input.element, 40)}` : ""}`;
-    case "fill_form": return "Remplit le formulaire";
-    case "select_option": return `Choisit « ${quote([].concat(input.values ?? []).join(", "), 40)} »${input.element ? ` dans ${quote(input.element, 40)}` : ""}`;
-    case "hover": return `Survole « ${quote(input.element)} »`;
-    case "press_key": return `Appuie sur ${quote(input.key, 20)}`;
-    case "drag": return `Glisse « ${quote(input.startElement, 30)} » vers « ${quote(input.endElement, 30)} »`;
-    case "file_upload": return "Envoie un fichier";
-    case "wait_for": return input.text ? `Attend « ${quote(input.text, 40)} »` : null;
+    case "navigate": return ui("Ouvre la page", "Opens the page");
+    case "navigate_back": return ui("Revient à la page précédente", "Goes back to the previous page");
+    case "click": return input.doubleClick ? ui(`Double-clic sur « ${quote(input.element)} »`, `Double-clicks “${quote(input.element)}”`)
+      : ui(`Clic sur « ${quote(input.element)} »`, `Clicks “${quote(input.element)}”`);
+    case "type": return ui(`Saisit « ${quote(input.text, 40)} »${input.element ? ` dans ${quote(input.element, 40)}` : ""}`,
+      `Types “${quote(input.text, 40)}”${input.element ? ` in ${quote(input.element, 40)}` : ""}`);
+    case "fill_form": return ui("Remplit le formulaire", "Fills the form");
+    case "select_option": return ui(`Choisit « ${quote([].concat(input.values ?? []).join(", "), 40)} »${input.element ? ` dans ${quote(input.element, 40)}` : ""}`,
+      `Picks “${quote([].concat(input.values ?? []).join(", "), 40)}”${input.element ? ` in ${quote(input.element, 40)}` : ""}`);
+    case "hover": return ui(`Survole « ${quote(input.element)} »`, `Hovers “${quote(input.element)}”`);
+    case "press_key": return ui(`Appuie sur ${quote(input.key, 20)}`, `Presses ${quote(input.key, 20)}`);
+    case "drag": return ui(`Glisse « ${quote(input.startElement, 30)} » vers « ${quote(input.endElement, 30)} »`, `Drags “${quote(input.startElement, 30)}” to “${quote(input.endElement, 30)}”`);
+    case "file_upload": return ui("Envoie un fichier", "Uploads a file");
+    case "wait_for": return input.text ? ui(`Attend « ${quote(input.text, 40)} »`, `Waits for “${quote(input.text, 40)}”`) : null;
     default: return null;
   }
 };

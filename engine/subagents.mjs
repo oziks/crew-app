@@ -6,12 +6,12 @@ import { choiceFor } from "./models.mjs";
 
 export const NEEDS_MEDIUM = "NEEDS_MEDIUM";
 
-const LOW = `Tu tournes en effort bas. Si la tâche demande un raisonnement plus profond que ce que l'effort bas permet (une conception délicate, une cause subtile à démêler, un arbitrage entre options), arrête-toi tôt et réponds seulement : ${NEEDS_MEDIUM}: <la raison, une ligne>. Ton agent te relancera en effort moyen.`;
-const MEDIUM = "Tu tournes en effort moyen : ton agent t'a relancé parce qu'une passe en effort bas ne suffisait pas (sa raison est dans ta consigne).";
-const SOBER = "Sobriété : grep ciblé et extraits de fichiers avant les fichiers entiers, sorties bornées (head, limit ; compter avant d'afficher).";
+const LOW = `You run at low effort. If the task needs deeper reasoning than low effort allows (a delicate design, a subtle cause to untangle, a trade-off between options), stop early and answer only: ${NEEDS_MEDIUM}: <the reason, one line>. Your agent will run you again at medium effort.`;
+const MEDIUM = "You run at medium effort: your agent ran you again because a low-effort pass was not enough (its reason is in your instructions).";
+const SOBER = "Sobriety: targeted grep and file excerpts before whole files, bounded outputs (head, limit; count before printing).";
 
-const GENERAL = `Tu es un sous-agent d'un agent Crew : fais la tâche décrite dans ta consigne, entièrement, puis rends un compte rendu court et précis (chemins absolus, extraits seulement quand le texte exact compte). ${SOBER}`;
-const EXPLORE = `Tu es un sous-agent de recherche en lecture seule d'un agent Crew : tu localises (fichiers, symboles, conventions, appels), tu ne modifies rien. Rends la conclusion (chemin:ligne et ce qui répond à la question), pas les contenus. ${SOBER}`;
+const GENERAL = `You are a sub-agent of a Crew agent: do the task your instructions describe, fully, then give back a short and precise report (absolute paths, excerpts only when the exact text matters). ${SOBER}`;
+const EXPLORE = `You are a read-only research sub-agent of a Crew agent: you locate (files, symbols, conventions, calls), you change nothing. Give back the conclusion (path:line and what answers the question), not the contents. ${SOBER}`;
 const READ_ONLY = ["Edit", "Write", "MultiEdit", "NotebookEdit", "Agent"];
 
 // The `agents` option of an agent's session: the low ones under Claude Code's names, the medium ones as named variants.
@@ -21,13 +21,13 @@ export const subagents = (db) => {
   const general = (choice, effortLine, description) => ({ description, prompt: `${GENERAL}\n${effortLine}`, model: choice.model, effort: choice.effort });
   const explore = (choice, effortLine, description) => ({ description, prompt: `${EXPLORE}\n${effortLine}`, model: choice.model, effort: choice.effort,
     disallowedTools: READ_ONLY, omitClaudeMd: true });
-  const gp = general(low, LOW, `Agent généraliste : chercher, lire et mener une tâche en plusieurs étapes. Effort bas. S'il répond ${NEEDS_MEDIUM}: <raison>, relance la même tâche avec general-purpose-medium en ajoutant la raison.`);
+  const gp = general(low, LOW, `General-purpose agent: search, read and carry out a multi-step task. Low effort. If it answers ${NEEDS_MEDIUM}: <reason>, run the same task again with general-purpose-medium, adding the reason.`);
   return {
     "general-purpose": gp,
     // Claude Code's catch-all, the type used when none is named: the same low one.
     claude: gp,
-    Explore: explore(low, LOW, `Recherche en lecture seule dans le code : localiser des fichiers, des symboles, des conventions ; rend la conclusion sans les contenus. Effort bas. S'il répond ${NEEDS_MEDIUM}: <raison>, relance la même recherche avec Explore-medium en ajoutant la raison.`),
-    "general-purpose-medium": general(medium, MEDIUM, `general-purpose en effort moyen : seulement pour relancer une tâche dont le sous-agent a répondu ${NEEDS_MEDIUM}.`),
-    "Explore-medium": explore(medium, MEDIUM, `Explore en effort moyen : seulement pour relancer une recherche dont le sous-agent a répondu ${NEEDS_MEDIUM}.`),
+    Explore: explore(low, LOW, `Read-only search in the code: locate files, symbols, conventions; gives back the conclusion without the contents. Low effort. If it answers ${NEEDS_MEDIUM}: <reason>, run the same search again with Explore-medium, adding the reason.`),
+    "general-purpose-medium": general(medium, MEDIUM, `general-purpose at medium effort: only to run again a task whose sub-agent answered ${NEEDS_MEDIUM}.`),
+    "Explore-medium": explore(medium, MEDIUM, `Explore at medium effort: only to run again a search whose sub-agent answered ${NEEDS_MEDIUM}.`),
   };
 };

@@ -11,13 +11,13 @@ public enum MenuBarState {
     !connected ? .down : waiting > 0 ? .waiting : .calm
   }
 
-  // The tooltip: "Crew · 3 t’attendent · 5 au travail"; the engine down says so first.
+  // The tooltip: "Crew · 3 t’attendent · 5 travaillent"; the engine down says so first.
   public static func tooltip(waiting: Int, working: Int, connected: Bool) -> String {
     var parts = ["Crew"]
-    if !connected { parts.append("moteur arrêté") }
-    if waiting > 0 { parts.append(waiting == 1 ? "1 t’attend" : "\(waiting) t’attendent") }
-    if working > 0 { parts.append("\(working) au travail") }
-    if parts.count == 1 { parts.append("rien en cours") }
+    if !connected { parts.append(tr("moteur arrêté")) }
+    if waiting > 0 { parts.append(waiting == 1 ? tr("1 t’attend") : tr("%d t’attendent", waiting)) }
+    if working > 0 { parts.append(working == 1 ? tr("1 travaille") : tr("%d travaillent", working)) }
+    if parts.count == 1 { parts.append(tr("rien en cours")) }
     return parts.joined(separator: " · ")
   }
 

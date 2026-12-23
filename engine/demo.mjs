@@ -179,7 +179,7 @@ export const loadScript = (file) => {
 // The rest of the engine's outside world in demo mode: a fixed plan usage, and summaries that never call a model.
 export const demoUsage = (script) => async () => script.usage ?? { seven_day: { percent: 34, resets_at: null }, five_hour: { percent: 12, resets_at: null } };
 export const demoAsk = (script) => async (prompt) => {
-  const title = prompt.match(/^Titre : (.*)$/m)?.[1] ?? "";
+  const title = prompt.match(/^Title: (.*)$/m)?.[1] ?? "";
   const s = script.summaries?.[title];
-  return JSON.stringify({ summary: s ?? `Ticket « ${title} ».`, since: null });
+  return JSON.stringify({ summary: s ?? (script.lang === "en" ? `Ticket “${title}”.` : `Ticket « ${title} ».`), since: null });
 };

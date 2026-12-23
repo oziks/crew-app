@@ -154,17 +154,17 @@ struct WindowBar: View {
             }
             if model.toastFailed {
               Button { model.dismissToast() } label: { Icon(.x, size: 12, line: 1.5) }.buttonStyle(.plain).foregroundStyle(Ink.faint)
-                .help("Fermer")
+                .help(tr("Fermer"))
             }
           }
           .font(.system(size: 12))
           .transition(.opacity)
         }
         if !model.connected {
-          HStack(spacing: 6) { Circle().fill(Ink.red).frame(width: 6, height: 6); Text("Moteur hors ligne").foregroundStyle(Ink.red) }
+          HStack(spacing: 6) { Circle().fill(Ink.red).frame(width: 6, height: 6); Text(tr("Moteur hors ligne")).foregroundStyle(Ink.red) }
         }
         Button { model.openNewTicket() } label: {
-          HStack(spacing: 7) { Text("Nouveau ticket").fontWeight(.semibold); Text("⌘N").opacity(0.72) }
+          HStack(spacing: 7) { Text(tr("Nouveau ticket")).fontWeight(.semibold); Text("⌘N").opacity(0.72) }
             .font(.system(size: 12)).foregroundStyle(Ink.onAccent)
             .padding(.horizontal, 11).frame(height: 26)
             .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Ink.blue))
@@ -356,14 +356,14 @@ struct HiddenTabs: View {
   @State private var hover = false
   var body: some View {
     Menu {
-      Section("Onglets cachés") {
+      Section(tr("Onglets cachés")) {
         ForEach(hidden, id: \.self) { p in
           Button(model.pageTitle(p)) { model.go(p) }
         }
       }
       Divider()
-      if model.tabPages.contains(model.page) { Button("Fermer les autres onglets") { model.closeOtherPages(model.page) } }
-      Button("Fermer tous les onglets") { model.closeAllPages() }
+      if model.tabPages.contains(model.page) { Button(tr("Fermer les autres onglets")) { model.closeOtherPages(model.page) } }
+      Button(tr("Fermer tous les onglets")) { model.closeAllPages() }
     } label: {
       HStack(spacing: 4) {
         Icon(.chevronDown, size: 13, line: 1.6)
@@ -378,7 +378,7 @@ struct HiddenTabs: View {
     .onHover { hover = $0 }
     .padding(.leading, 6)
     .padding(.bottom, Bar2.height - Bar2.lights - 12) // its centre on the tabs' line
-    .help("\(hidden.count) onglets cachés")
+    .help(tr("%d onglets cachés", hidden.count))
   }
 }
 
@@ -426,8 +426,8 @@ struct WindowTab: View {
     .onTapGesture { model.go(page) }
     .onMiddleClick { model.closePage(page) }
     .contextMenu {
-      Button("Fermer l’onglet") { model.closePage(page) }
-      Button("Fermer les autres onglets") { model.closeOtherPages(page) }
+      Button(tr("Fermer l’onglet")) { model.closePage(page) }
+      Button(tr("Fermer les autres onglets")) { model.closeOtherPages(page) }
     }
     .help(help)
     .animation(.easeOut(duration: 0.12), value: hovered)
@@ -474,7 +474,7 @@ struct WindowTab: View {
     }
     .buttonStyle(.plain)
     .onHover { closeHover = $0 }
-    .help("Fermer l’onglet  ⌘W")
+    .help(tr("Fermer l’onglet") + "  ⌘W")
   }
 
   // Its state, said by a dot until the pointer brings the ×.
@@ -496,10 +496,10 @@ struct WindowTab: View {
   }
   var help: String {
     switch page {
-    case .space: return model.pageTitle(page) + "  ⌃⇥ passe d’un onglet à l’autre"
+    case .space: return model.pageTitle(page) + "  ⌃⇥ " + tr("passe d’un onglet à l’autre")
     case .ticket(let id): return "#\(id) " + (model.topics.first { $0.id == id }?.bareTitle ?? "")
     case .pilot(let id): return model.agent(id).map { model.title($0) } ?? ""
-    case .settings: return "Réglages  ⌘,"
+    case .settings: return tr("Réglages") + "  ⌘,"
     case .network: return "Network"
     }
   }
@@ -526,7 +526,7 @@ struct CrewPill: View {
     .onHover { hover = $0 }
     .padding(.bottom, Bar2.height - Bar2.lights - 13) // its centre on the tabs' line
     .demoAnchor("crew")
-    .help("Crew, ton assistant  ⌘J")
+    .help(tr("Crew, ton assistant") + "  ⌘J")
     .accessibilityLabel("Crew")
   }
 }
@@ -539,7 +539,7 @@ struct Rail: View {
   var body: some View {
     VStack(spacing: 4) {
       // The global search (⌘K), above the spaces: lit while the palette is open.
-      RailButton(icon: .search, title: "Rechercher", key: "", shortcut: "⌘K", count: 0, urgent: false,
+      RailButton(icon: .search, title: tr("Rechercher"), key: "", shortcut: "⌘K", count: 0, urgent: false,
                  active: model.paletteOpen) { if !model.paletteOpen { model.togglePalette() } }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Rail.searchFrame = $0 }
       hairline
@@ -563,7 +563,7 @@ struct Rail: View {
                  active: model.onNetwork) { model.openNetwork() }
       Spacer()
       // Pinned at the rail's foot, as an app's settings are: lit while their tab is in front.
-      RailButton(icon: .settings, title: "Réglages", key: "", shortcut: "⌘,", count: 0, urgent: false,
+      RailButton(icon: .settings, title: tr("Réglages"), key: "", shortcut: "⌘,", count: 0, urgent: false,
                  active: model.onSettings) { model.openSettings() }
     }
     .padding(.top, 2).padding(.bottom, 10)
@@ -659,7 +659,7 @@ struct BallRail: View {
             }
             .padding(.horizontal, 10).padding(.bottom, 4)
             if items.isEmpty {
-              Text("Rien").font(.system(size: 12)).foregroundStyle(Ink.faint).padding(.horizontal, 10)
+              Text(tr("Rien")).font(.system(size: 12)).foregroundStyle(Ink.faint).padding(.horizontal, 10)
             }
             ForEach(items) { item in BallRailRow(model: model, item: item, color: Self.color(ball)) }
           }
@@ -719,12 +719,12 @@ struct SpaceHeader: View {
       if !s.isTickets { Text(verbatim: "\(model.count(s))").font(.system(size: 13).monospacedDigit()).foregroundStyle(Ink.faint) }
       Spacer(minLength: 12)
       if s.isTickets, !model.query.trimmingCharacters(in: .whitespaces).isEmpty, !model.queueable.isEmpty {
-        GhostButton(title: "Dépiler ces \(model.queueable.count) tickets", key: "⌘⇧D") { model.openPilotSheet() }
+        GhostButton(title: tr("Dépiler ces %d tickets", model.queueable.count), key: "⌘⇧D") { model.openPilotSheet() }
       }
       if s != .pilots, s != .drafts {
         HStack(spacing: 7) {
           Icon(.search, size: 14, line: 1.35).foregroundStyle(Ink.faint)
-          TextField("", text: $model.query, prompt: Text("Filtrer").foregroundColor(Ink.faint))
+          TextField("", text: $model.query, prompt: Text(tr("Filtrer")).foregroundColor(Ink.faint))
             .textFieldStyle(.plain).font(.system(size: 12.5))
             .focused($focused)
             .onChange(of: focused) { model.searchFocused = focused }
@@ -801,8 +801,8 @@ struct TicketTable: View {
         TableHeader(cols: cols)
         if sections.isEmpty {
           VStack(spacing: 6) {
-            Text(model.query.isEmpty ? "Rien ici." : "Aucun ticket pour ce filtre.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
-            Text("G puis une lettre pour changer d’espace.").font(.system(size: 12)).foregroundStyle(Ink.faint)
+            Text(model.query.isEmpty ? tr("Rien ici.") : tr("Aucun ticket pour ce filtre.")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
+            Text(tr("G puis une lettre pour changer d’espace.")).font(.system(size: 12)).foregroundStyle(Ink.faint)
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if still {
@@ -846,7 +846,7 @@ struct TableHeader: View {
       cell("Agent", .squareTerminal, cols.agent)
       cell("PR", .gitPullRequest, Columns.pr).demoAnchor("col-pr")
       cell("Notion", .circleDashed, Columns.status).demoAnchor("col-notion")
-      cell("Màj", .clock, Columns.age, last: true)
+      cell(tr("Màj"), .clock, Columns.age, last: true)
     }
     .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
     .frame(height: 34)
@@ -906,14 +906,15 @@ struct TicketRowView: View {
       VStack(alignment: .leading, spacing: 3) {
         HStack(spacing: 7) {
           LiveDot(color: model.stateColor(t.id) ?? Ink.faint.opacity(0.35), live: item.working).frame(width: 7)
+          if let lead { KindBadge(kind: lead.kind) }
           Text(agentLabel(lead)).font(.system(size: 12.5)).foregroundStyle(lead == nil ? Ink.faint : Ink.text).lineLimit(1)
         }
         if let w = item.wait {
-          // The item in front of the agent's dock, as the dock words it.
+          // The item in front of the agent's dock: its mark and what it asks (the section already names the kind).
           HStack(spacing: 6) {
-            Text(verbatim: "\(item.waiting) en attente ·").fixedSize()
+            if item.waiting > 1 { Text(tr("%d en attente ·", item.waiting)).fixedSize() }
             WaitLook.mark(w.kind, size: 13)
-            Text(WaitLook.label(w.kind) + " : " + w.headline).lineLimit(1)
+            Text(w.headline).lineLimit(1)
           }
           .font(.system(size: 12)).foregroundStyle(Ink.muted).padding(.leading, 14)
         } else if !item.line.isEmpty, lead != nil || item.reason != nil || t.reminder != nil {
@@ -942,17 +943,17 @@ struct TicketRowView: View {
     .onHover { hover = $0 }
     .onTapGesture { model.select(t); model.openTicket(t.id, toRequest: item.reason != nil) }
     .contextMenu {
-      Button("Ouvrir dans un onglet") { model.select(t); model.openTicket(t.id, toRequest: item.reason != nil) }
-      Button("Aperçu") { model.select(t); model.peek = true }
+      Button(tr("Ouvrir dans un onglet")) { model.select(t); model.openTicket(t.id, toRequest: item.reason != nil) }
+      Button(tr("Aperçu")) { model.select(t); model.peek = true }
     }
     .demoAnchor("row-\(t.id)")
     .help(item.line)
   }
 
   func agentLabel(_ a: EngineAgent?) -> String {
-    guard let a else { return "Aucun agent" }
-    if a.parentId != nil, let name = a.parentName { return "\(AgentLook.kind(a.kind)) · \(model.stateLabel(a)) · \(name)" }
-    return "\(AgentLook.kind(a.kind)) · \(model.stateLabel(a))"
+    guard let a else { return tr("Aucun agent") }
+    if a.parentId != nil, let name = a.parentName { return "\(model.stateLabel(a)) · \(name)" }
+    return model.stateLabel(a)
   }
 }
 
@@ -961,12 +962,12 @@ struct PRCell: View {
   var body: some View {
     if let pr {
       let (glyph, color): (String, Color) = switch (pr.state, pr.checks) {
-      case ("merged"?, _): ("mergée", Ink.muted)
-      case ("closed"?, _): ("fermée", Ink.faint)
+      case ("merged"?, _): (tr("mergée"), Ink.muted)
+      case ("closed"?, _): (tr("fermée"), Ink.faint)
       case (_, "pass"?): ("✓", Ink.green)
       case (_, "fail"?): ("✗", Ink.red)
       case (_, "pending"?): ("●", Ink.amberDot)
-      default: (pr.draft == true ? "brouillon" : "", Ink.faint)
+      default: (pr.draft == true ? tr("brouillon") : "", Ink.faint)
       }
       HStack(spacing: 6) {
         Text(verbatim: "#\(pr.number)").font(.mono(12)).foregroundStyle(Ink.text)
@@ -985,11 +986,11 @@ struct PilotTable: View {
     let list = model.scopeAgents
     VStack(spacing: 0) {
       HStack(spacing: 0) {
-        Text(model.scope == .pilots ? "Pilote" : "Brouillon").padding(.leading, 27).frame(maxWidth: .infinity, alignment: .leading)
+        Text(model.scope == .pilots ? tr("Pilote") : tr("Brouillon")).padding(.leading, 27).frame(maxWidth: .infinity, alignment: .leading)
           .frame(maxHeight: .infinity).overlay(alignment: .trailing) { Rectangle().fill(Ink.line).frame(width: 1) }
-        Text("État").padding(.leading, 12).frame(width: 200, alignment: .leading)
+        Text(tr("État")).padding(.leading, 12).frame(width: 200, alignment: .leading)
           .frame(maxHeight: .infinity).overlay(alignment: .trailing) { Rectangle().fill(Ink.line).frame(width: 1) }
-        Text("File").padding(.leading, 12).frame(width: 260, alignment: .leading)
+        Text(tr("File")).padding(.leading, 12).frame(width: 260, alignment: .leading)
       }
       .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
       .frame(height: 34)
@@ -997,8 +998,8 @@ struct PilotTable: View {
       .overlay(alignment: .bottom) { Rectangle().fill(Ink.line).frame(height: 1) }
       if list.isEmpty {
         VStack(spacing: 6) {
-          Text(model.scope == .pilots ? "Aucun pilote." : "Aucun brouillon.").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
-          Text(model.scope == .pilots ? "Filtre des tickets (ex. by:sacha), puis ⌘⇧D pour les dépiler." : "⌘N puis un texte long : l’agent le découpe en tickets.")
+          Text(model.scope == .pilots ? tr("Aucun pilote.") : tr("Aucun brouillon.")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
+          Text(model.scope == .pilots ? tr("Filtre des tickets (ex. by:sacha), puis ⌘⇧D pour les dépiler.") : tr("⌘N puis un texte long : l’agent le découpe en tickets."))
             .font(.system(size: 12)).foregroundStyle(Ink.faint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1027,7 +1028,7 @@ struct PilotTableRow: View {
       .padding(.leading, 27).frame(maxWidth: .infinity, alignment: .leading)
       HStack(spacing: 7) {
         LiveDot(color: info?.paused == true ? Ink.faint : model.stateColor(agent), live: agent.status == "working").frame(width: 7)
-        Text(info?.paused == true ? "en pause" : model.stateLabel(agent)).font(.system(size: 12.5)).foregroundStyle(Ink.text)
+        Text(info?.paused == true ? AgentState.paused.label : model.stateLabel(agent)).font(.system(size: 12.5)).foregroundStyle(Ink.text)
       }
       .padding(.leading, 12).frame(width: 200, alignment: .leading)
       HStack(spacing: 10) {
@@ -1037,7 +1038,7 @@ struct PilotTableRow: View {
             Capsule().fill(Ink.green).frame(width: 120 * CGFloat(info.done) / CGFloat(max(1, info.total)))
           }
           .frame(width: 120, height: 5)
-          Text(verbatim: "\(info.done) sur \(info.total)").font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.muted)
+          Text(tr("%d sur %d", info.done, info.total)).font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.muted)
         } else { Text("—").foregroundStyle(Ink.faint) }
       }
       .padding(.leading, 12).frame(width: 260, alignment: .leading)
@@ -1050,8 +1051,8 @@ struct PilotTableRow: View {
     .onHover { hover = $0 }
     .onTapGesture { model.pilotCursor = agent.id; model.open(page: .pilot(agent.id)) }
     .contextMenu {
-      Button("Ouvrir") { model.open(page: .pilot(agent.id)) }
-      Button("Archiver  ⌘⌫") { model.archive(agent.id) }
+      Button(tr("Ouvrir")) { model.open(page: .pilot(agent.id)) }
+      Button(tr("Archiver") + "  ⌘⌫") { model.archive(agent.id) }
     }
   }
 }
@@ -1065,10 +1066,10 @@ struct PeekPanel: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 18) {
         HStack(spacing: 10) {
-          Text("Aperçu").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+          Text(tr("Aperçu")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
           Spacer()
-          HStack(spacing: 5) { Kbd("↵"); Text("ouvrir") }
-          HStack(spacing: 5) { Kbd("Espace"); Text("fermer") }
+          HStack(spacing: 5) { Kbd("↵"); Text(tr("ouvrir")) }
+          HStack(spacing: 5) { Kbd(tr("Espace")); Text(tr("fermer")) }
         }
         .font(.system(size: 11.5)).foregroundStyle(Ink.faint)
         VStack(alignment: .leading, spacing: 10) {
@@ -1136,7 +1137,7 @@ struct Crumbs<Trailing: View>: View {
       }
       .buttonStyle(.plain)
       .onHover { hover = $0 }
-      .help("Revenir  ⌘[")
+      .help(tr("Revenir") + "  ⌘[")
       Icon(.chevronRight, size: 14, line: 1.4).foregroundStyle(Ink.faint)
       if let id { Text(verbatim: "#\(id)").font(.mono(12)).foregroundStyle(Ink.faint).padding(.leading, 2) }
       Text(title).font(.system(size: 14, weight: .semibold)).foregroundStyle(Ink.bright).lineLimit(1)
@@ -1205,7 +1206,7 @@ struct TicketPage: View {
           if t.prs.isEmpty { await model.loadBranch(t.id) }
         }
       } else {
-        Text("Ce ticket n’est plus dans l’inbox.").foregroundStyle(Ink.faint).frame(maxWidth: .infinity, maxHeight: .infinity)
+        Text(tr("Ce ticket n’est plus dans l’inbox.")).foregroundStyle(Ink.faint).frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
   }
@@ -1216,29 +1217,29 @@ struct AgentTabs: View {
   @Bindable var model: IDEModel
   var body: some View {
     HStack(spacing: 22) {
-      UnderTab(title: "Ticket", icon: .fileText, dot: nil, live: false, active: model.shownTab == nil, help: "Le ticket : résumé et historique  ⌘1") { model.showTicket() }
+      UnderTab(title: "Ticket", icon: .fileText, dot: nil, live: false, active: model.shownTab == nil, help: tr("Le ticket : résumé et historique") + "  ⌘1") { model.showTicket() }
       ForEach(Array(model.topicTabs.enumerated()), id: \.element.id) { i, a in
         UnderTab(title: model.title(a), icon: nil, dot: model.stateColor(a), badge: model.waiting(a.id).count, live: a.status == "working", active: a.id == model.shownTab,
                  help: "\(model.title(a)) · \(AgentLook.kind(a.kind)), \(model.stateLabel(a))" + (i < 8 ? "  ⌘\(i + 2)" : "")) { model.show(a.id) }
           .contextMenu {
-            Button("Fermer l’onglet") { model.close(a.id) }
-            Button("Fermer les autres onglets") { model.closeOthers(a.id) }
+            Button(tr("Fermer l’onglet")) { model.close(a.id) }
+            Button(tr("Fermer les autres onglets")) { model.closeOthers(a.id) }
             Divider()
-            Button("Arrêter l’agent", role: .destructive) { model.kill(a.id) }
+            Button(tr("Arrêter l’agent"), role: .destructive) { model.kill(a.id) }
           }
           .onMiddleClick { model.close(a.id) }
       }
       Menu {
-        Button("Agent libre") { model.start("chat") }
-        Button("Analyser (lecture seule)") { model.start("analyse") }
-        Button("Corriger") { model.start("fix") }
+        Button(tr("Discussion")) { model.start("chat") }
+        Button(tr("Analyser (lecture seule)")) { model.start("analyse") }
+        Button(tr("Corriger")) { model.start("fix") }
       } label: {
         Icon(.plus, size: 15, line: 1.45).foregroundStyle(Ink.muted)
           .frame(width: 24, height: 24).contentShape(Rectangle())
       }
       .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
       .padding(.leading, -8)
-      .help("Lancer un agent sur le ticket")
+      .help(tr("Lancer un agent sur le ticket"))
       Spacer()
     }
     .padding(.horizontal, 20)
@@ -1297,12 +1298,12 @@ struct PilotCard: View {
           Icon(.network, size: 14, line: 1.3).foregroundStyle(Ink.blueLight)
           Text(model.title(pilot)).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Ink.bright).lineLimit(1)
           Spacer(minLength: 8)
-          if let i { Text(verbatim: "\(i + 1) sur \(items.count)").font(.system(size: 11.5)).foregroundStyle(Ink.faint).monospacedDigit() }
+          if let i { Text(tr("%d sur %d", i + 1, items.count)).font(.system(size: 11.5)).foregroundStyle(Ink.faint).monospacedDigit() }
         }
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .help("Ouvrir le pilote et toute sa file  ⌘[")
+      .help(tr("Ouvrir le pilote et toute sa file") + "  ⌘[")
       if !items.isEmpty { Progress(items: items) }
       if let item { Verdict(item: item) }
       if let i {
@@ -1345,19 +1346,19 @@ struct PilotCard: View {
     var item: PilotItem
     var body: some View {
       let (label, color): (String, Color) = switch item.phase {
-      case .handled: (item.note ?? "Traité", Ink.green)
-      case .skipped: (item.note ?? "Passé", Ink.muted)
-      case .working: ("Un agent y travaille", Ink.cyan)
-      case .waiting: (item.childStatus == "failed" ? "En échec" : "T’attend", Ink.amber)
-      case .reported: ("A fini, le pilote lit son rapport", Ink.blueLight)
-      case .todo: ("Pas encore lancé", Ink.muted)
+      case .handled: (item.note ?? tr("Traité"), Ink.green)
+      case .skipped: (item.note ?? tr("Passé"), Ink.muted)
+      case .working: (tr("Un agent y travaille"), Ink.cyan)
+      case .waiting: (item.childStatus == "failed" ? tr("En échec") : tr("T’attend"), Ink.amber)
+      case .reported: (tr("A fini, le pilote lit son rapport"), Ink.blueLight)
+      case .todo: (tr("Pas encore lancé"), Ink.muted)
       }
       VStack(alignment: .leading, spacing: 5) {
         Text(label).font(.system(size: 12.5)).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
           .textSelection(.enabled)
         if item.afterTopic != nil || !item.area.isEmpty {
           HStack(spacing: 6) {
-            if let after = item.afterTopic { Text(verbatim: "après #\(after)") }
+            if let after = item.afterTopic { Text(tr("après #%d", after)) }
             if let zone = item.zone { Text(zone).font(.mono(10.5)).lineLimit(1).truncationMode(.middle) }
           }
           .font(.system(size: 11)).foregroundStyle(Ink.faint)
@@ -1379,7 +1380,7 @@ struct PilotCard: View {
           if let item {
             Text(verbatim: "#\(item.topicId)").font(.mono(10.5)).foregroundStyle(Ink.faint)
             Text(item.title ?? "").lineLimit(1)
-          } else { Text(forward ? "Fin de la file" : "Début de la file").foregroundStyle(Ink.faint) }
+          } else { Text(forward ? tr("Fin de la file") : tr("Début de la file")).foregroundStyle(Ink.faint) }
           if forward { Spacer(minLength: 0); Icon(.chevronRight, size: 13, line: 1.5) }
         }
         .font(.system(size: 11.5)).foregroundStyle(hover && item != nil ? Ink.bright : Ink.muted)
@@ -1391,7 +1392,7 @@ struct PilotCard: View {
       .buttonStyle(.plain)
       .disabled(item == nil)
       .onHover { hover = $0 }
-      .help(forward ? "Ticket suivant de la file  ⌥⌘↓" : "Ticket précédent de la file  ⌥⌘↑")
+      .help(forward ? tr("Ticket suivant de la file") + "  ⌥⌘↓" : tr("Ticket précédent de la file") + "  ⌥⌘↑")
     }
   }
 }
@@ -1406,7 +1407,7 @@ struct PilotPage: View {
     let a = model.agent(pilotId)
     let drafter = a?.kind == "tickets"
     VStack(spacing: 0) {
-      Crumbs(parent: Crumb(icon: drafter ? Scope.drafts.lucide : Scope.pilots.lucide, title: drafter ? "Brouillons" : "Pilotes") {
+      Crumbs(parent: Crumb(icon: drafter ? Scope.drafts.lucide : Scope.pilots.lucide, title: drafter ? tr("Brouillons") : tr("Pilotes")) {
                model.setScope(drafter ? .drafts : .pilots)
              },
              id: nil, title: a.map { model.title($0) } ?? "") {
@@ -1415,13 +1416,13 @@ struct PilotPage: View {
             if let info = a.pilot {
               // Its queue all handled: archiving is offered, never done for the user.
               if info.total > 0, info.done >= info.total, a.status != "working" {
-                Text("File terminée").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+                Text(tr("File terminée")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
               } else {
-                GhostButton(title: info.paused ? "Reprendre" : "Pause", key: "") { model.setPilot(pilotId, paused: !info.paused) }
-                GhostButton(title: "Arrêter le pilote", key: "") { model.stop(pilotId) }
+                GhostButton(title: info.paused ? tr("Reprendre") : tr("Pause"), key: "") { model.setPilot(pilotId, paused: !info.paused) }
+                GhostButton(title: tr("Arrêter le pilote"), key: "") { model.stop(pilotId) }
               }
             }
-            if a.status != "working" && a.status != "preparing" { GhostButton(title: "Archiver", key: "⌘⌫") { model.archive(pilotId) } }
+            if a.status != "working" && a.status != "preparing" { GhostButton(title: tr("Archiver"), key: "⌘⌫") { model.archive(pilotId) } }
           }
         }
       }
@@ -1469,11 +1470,11 @@ struct BriefPanel: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 20) {
         HStack(spacing: 6) {
-          Text("Ta journée").font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(tr("Ta journée")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.bright)
           if brief.count > 0 { Text(verbatim: "\(brief.count)").font(.system(size: 12)).foregroundStyle(Ink.faint) }
         }
         if brief.sections.isEmpty {
-          Text("Rien ne t’attend aujourd’hui.").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+          Text(tr("Rien ne t’attend aujourd’hui.")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
         }
         ForEach(brief.sections) { s in
           VStack(alignment: .leading, spacing: 0) {
@@ -1481,7 +1482,7 @@ struct BriefPanel: View {
             ForEach(s.items) { item in BriefRow(model: model, item: item) }
           }
         }
-        Text("Calculé depuis l’inbox, sans IA : demande à l’assistant de l’ordonner ou de t’expliquer un ticket.")
+        Text(tr("Calculé depuis l’inbox, sans IA : demande à l’assistant de l’ordonner ou de t’expliquer un ticket."))
           .font(.system(size: 11)).foregroundStyle(Ink.faint).lineSpacing(1.5).fixedSize(horizontal: false, vertical: true)
           .padding(.top, 2)
       }
@@ -1516,7 +1517,7 @@ struct BriefRow: View {
     .contentShape(Rectangle())
     .onHover { hover = $0 }
     .onTapGesture { model.openTicket(item.topic.id, toRequest: true) }
-    .help("Ouvrir #\(item.topic.id) dans son onglet")
+    .help(tr("Ouvrir #%d dans son onglet", item.topic.id))
     .padding(.horizontal, -8)
   }
 }
@@ -1532,31 +1533,31 @@ struct KeyBar: View {
         key("A", Scope.waiting.title); key("L", Scope.later.title); key("T", "Tickets"); key("N", Scope.new.title); key("E", Scope.doing.title)
         key("F", Scope.todo.title); key("R", Scope.prs.title); key("P", Scope.pilots.title); key("B", Scope.drafts.title)
         Spacer()
-        key("Esc", "annuler")
+        key("Esc", tr("annuler"))
       } else {
         Text(context).foregroundStyle(Ink.faint).lineLimit(1)
         // The Claude plan's usage, quiet, at the foot of every page.
-        if let week = model.usage?.sevenDay { UsageGauge(label: "Claude 7 j", window: week).padding(.leading, 8) }
+        if let week = model.usage?.sevenDay { UsageGauge(label: tr("Claude 7 j"), window: week).padding(.leading, 8) }
         if let hours = model.usage?.fiveHour { UsageGauge(label: "5 h", window: hours) }
         Spacer()
         switch model.page {
         case .space:
-          key("J K", "naviguer")
-          key("↵", "ouvrir")
-          if model.scope != .pilots && model.scope != .drafts { key("Espace", "aperçu"); key("/", "filtrer") }
-          key("G", "espace")
+          key("J K", tr("naviguer"))
+          key("↵", tr("ouvrir"))
+          if model.scope != .pilots && model.scope != .drafts { key(tr("Espace"), tr("aperçu")); key("/", tr("filtrer")) }
+          key("G", tr("espace"))
         case .ticket:
-          key("⌘[", "retour"); key("⌃⇥", "onglet suivant"); key("⌘W", "fermer"); key("⌘K", "actions")
+          key("⌘[", tr("retour")); key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer")); key("⌘K", tr("actions"))
         case .pilot where model.onAssistant:
-          key("⇧⌘J", "nouvelle"); key("⌥⌘↑↓", "conversation")
-          key("⌃⇥", "onglet suivant"); key("⌘W", "fermer")
+          key("⇧⌘J", tr("nouvelle")); key("⌥⌘↑↓", tr("conversation"))
+          key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer"))
         case .pilot:
-          key("⌘[", "retour"); key("⌃⇥", "onglet suivant"); key("⌘W", "fermer")
+          key("⌘[", tr("retour")); key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer"))
         case .settings:
-          if model.settingsEdit != nil { key("↵", "enregistrer"); key("Esc", "annuler") }
-          else { key("⌃⇥", "onglet suivant"); key("⌘W", "fermer") }
+          if model.settingsEdit != nil { key("↵", tr("enregistrer")); key("Esc", tr("annuler")) }
+          else { key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer")) }
         case .network:
-          key("F", "ajuster"); key("L", "libellés"); key("⌃⇥", "onglet suivant"); key("⌘W", "fermer")
+          key("F", tr("ajuster")); key("L", tr("libellés")); key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer"))
         }
       }
     }
@@ -1570,11 +1571,11 @@ struct KeyBar: View {
     switch model.page {
     case .space: return model.scope.isTickets ? "Tickets · \(model.scope.title)" : model.scope.title
     case .ticket(let id):
-      if let p = model.parentPilot(of: id).flatMap({ model.agent($0) }) { return "#\(id) · ouvert depuis \(model.title(p))" }
+      if let p = model.parentPilot(of: id).flatMap({ model.agent($0) }) { return tr("#%d · ouvert depuis %@", id, model.title(p)) }
       return "#\(id)"
     case .pilot(let id) where model.agent(id)?.kind == "assistant": return "Crew · " + (model.agent(id).map { model.conversationTitle($0) } ?? "")
-    case .pilot(let id): return model.agent(id).map { "Pilote · \(model.title($0))" } ?? ""
-    case .settings: return "Réglages"
+    case .pilot(let id): return model.agent(id).map { tr("Pilote · %@", model.title($0)) } ?? ""
+    case .settings: return tr("Réglages")
     case .network: return "Network"
     }
   }
@@ -1592,8 +1593,8 @@ struct CalmPane: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 22) {
         VStack(alignment: .leading, spacing: 6) {
-          Text("Rien ne t’attend.").font(.system(size: 20, weight: .semibold)).foregroundStyle(Ink.bright)
-          Text(working.isEmpty ? "Aucun agent ne travaille." : working.count == 1 ? "Un agent travaille." : "\(working.count) agents travaillent.")
+          Text(tr("Rien ne t’attend.")).font(.system(size: 20, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(working.isEmpty ? tr("Aucun agent ne travaille.") : working.count == 1 ? tr("Un agent travaille.") : tr("%d agents travaillent.", working.count))
             .font(.system(size: 13)).foregroundStyle(Ink.muted)
         }
         if !working.isEmpty {
@@ -1617,9 +1618,9 @@ struct CalmPane: View {
           }
         }
         HStack(spacing: 14) {
-          HStack(spacing: 5) { Kbd("G"); Kbd("T"); Text("tickets") }
-          HStack(spacing: 5) { Kbd("G"); Kbd("P"); Text("pilotes") }
-          HStack(spacing: 5) { Kbd("⌘N"); Text("nouveau ticket") }
+          HStack(spacing: 5) { Kbd("G"); Kbd("T"); Text(tr("tickets")) }
+          HStack(spacing: 5) { Kbd("G"); Kbd("P"); Text(tr("pilotes")) }
+          HStack(spacing: 5) { Kbd("⌘N"); Text(tr("nouveau ticket")) }
         }
         .font(.system(size: 12)).foregroundStyle(Ink.muted)
       }
@@ -1683,7 +1684,7 @@ struct PilotStartedCard: View {
   var body: some View {
     let a = model.agent(pilotId)
     VStack(alignment: .leading, spacing: 0) {
-      Text("Pilote lancé").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+      Text(tr("Pilote lancé")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 4)
       HStack(alignment: .center, spacing: 10) {
         LiveDot(color: a.map { $0.status == "ended" ? Ink.faint.opacity(0.4) : Ink.blue } ?? Ink.faint.opacity(0.4), live: a?.status == "working")
@@ -1692,7 +1693,7 @@ struct PilotStartedCard: View {
           Text(a?.pilot?.name ?? name).font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Ink.bright).lineLimit(1)
           HStack(spacing: 6) {
             if let p = a?.pilot {
-              Text(verbatim: "\(p.done)/\(p.total) tickets").foregroundStyle(Ink.faint)
+              Text(tr("%d/%d tickets", p.done, p.total)).foregroundStyle(Ink.faint)
               Text(verbatim: "·").foregroundStyle(Ink.faint.opacity(0.7))
             }
             if let a { Text(model.stateLabel(a)).foregroundStyle(Ink.muted) }
@@ -1700,14 +1701,14 @@ struct PilotStartedCard: View {
           .font(.system(size: 11.5)).lineLimit(1)
         }
         Spacer(minLength: 8)
-        CardAction(title: "Ouvrir", key: "") { model.focusPilot(pilotId) }
+        CardAction(title: tr("Ouvrir"), key: "") { model.focusPilot(pilotId) }
       }
       .padding(.leading, 12).padding(.trailing, 10).padding(.vertical, 7)
       .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(hover ? Ink.fill : .clear))
       .contentShape(Rectangle())
       .onHover { hover = $0 }
       .onTapGesture { model.focusPilot(pilotId) }
-      .help("Ouvrir le pilote dans son onglet")
+      .help(tr("Ouvrir le pilote dans son onglet"))
       .padding(.horizontal, 4).padding(.bottom, 6)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1739,8 +1740,8 @@ struct TicketCardRow: View {
           HStack(spacing: 5) {
             ForEach(shownPRs, id: \.number) { pr in PRPill(pr: pr) }
             if let r = reminder {
-              Pill { Icon(.clock, size: 11, line: 1.5); Text(r.kind == "prod" ? "en prod" : r.when()) }
-                .help(r.kind == "prod" ? "Rappel à la mise en prod" : "Rappel")
+              Pill { Icon(.clock, size: 11, line: 1.5); Text(r.kind == "prod" ? tr("en prod") : r.when()) }
+                .help(r.kind == "prod" ? tr("Rappel à la mise en prod") : tr("Rappel"))
             }
           }
           .fixedSize()
@@ -1754,22 +1755,20 @@ struct TicketCardRow: View {
         HStack(spacing: 6) {
           Text(verbatim: "#\(t.id)").font(.mono(11)).foregroundStyle(Ink.faint)
           if let lead {
-            dot
-            Text(AgentLook.kind(lead.kind)).foregroundStyle(Ink.faint)
-            dot
-            let state = model.stateLabel(lead)
+            KindBadge(kind: lead.kind)
+            let state = model.agentState(lead)
             // What waits on the user reads a step brighter; the rest stays metadata.
-            Text(state).foregroundStyle(state == "au repos" ? Ink.faint : Ink.muted)
-              .fontWeight(state == "au repos" ? .regular : .medium)
+            Text(state.label).foregroundStyle(state.quiet ? Ink.faint : Ink.muted)
+              .fontWeight(state.quiet ? .regular : .medium)
           }
           if !t.notionStatus.isEmpty { dot; Text(t.notionStatus).foregroundStyle(Ink.faint) }
           Spacer(minLength: 8)
           HStack(spacing: 4) {
-            CardAction(title: "Ouvrir", key: "") { model.open(page: .ticket(t.id)) }
+            CardAction(title: tr("Ouvrir"), key: "") { model.open(page: .ticket(t.id)) }
             if let pr = openPRs.first, let url = URL(string: pr.url) { CardAction(title: "PR ↗", key: "") { NSWorkspace.shared.open(url) } }
             if !t.closed {
-              CardAction(title: "Plus tard…", key: "") { model.remindDraft = .init(topic: t.id, line: "") }
-              CardAction(title: "Terminé", key: "") { model.setState(t.id, "done", "→ Terminé") }
+              CardAction(title: tr("Plus tard…"), key: "") { model.remindDraft = .init(topic: t.id, line: "") }
+              CardAction(title: tr("Terminé"), key: "") { model.setState(t.id, "done", tr("→ Terminé")) }
             }
           }
           .opacity(hover ? 1 : 0).allowsHitTesting(hover)
@@ -1784,7 +1783,7 @@ struct TicketCardRow: View {
     .contentShape(Rectangle())
     .onHover { hover = $0 }
     .onTapGesture { model.open(page: .ticket(t.id)) }
-    .help("Ouvrir #\(t.id) dans son onglet")
+    .help(tr("Ouvrir #%d dans son onglet", t.id))
     .padding(.horizontal, 4)
   }
 
@@ -1799,10 +1798,10 @@ struct PRPill: View {
     Pill {
       Icon(.gitPullRequest, size: 11, line: 1.5)
       Text(verbatim: "#\(pr.number)").font(.mono(11))
-      if pr.state == "merged" { Text("mergée") }
-      else if pr.state == "closed" { Text("fermée") }
+      if pr.state == "merged" { Text(tr("mergée")) }
+      else if pr.state == "closed" { Text(tr("fermée")) }
       else {
-        if pr.draft == true { Text("brouillon") }
+        if pr.draft == true { Text(tr("brouillon")) }
         switch pr.checks {
         case "pass": Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.green)
         case "fail": Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.red)
@@ -1810,8 +1809,8 @@ struct PRPill: View {
         default: EmptyView()
         }
         switch pr.review {
-        case "approved": Text("approuvée").foregroundStyle(Ink.green)
-        case "changes": Text("changements").foregroundStyle(Ink.amber)
+        case "approved": Text(tr("approuvée")).foregroundStyle(Ink.green)
+        case "changes": Text(tr("changements")).foregroundStyle(Ink.amber)
         default: EmptyView()
         }
       }
@@ -1823,12 +1822,12 @@ struct PRPill: View {
 
   var help: String {
     var parts = ["PR #\(pr.number)"]
-    if pr.state == "merged" { parts.append("mergée") } else if pr.state == "closed" { parts.append("fermée") } else {
-      if pr.draft == true { parts.append("brouillon") }
-      switch pr.checks { case "pass": parts.append("CI verte"); case "fail": parts.append("CI rouge"); case "pending": parts.append("CI en cours"); default: break }
-      switch pr.review { case "approved": parts.append("approuvée"); case "changes": parts.append("changements demandés"); default: parts.append("en revue") }
+    if pr.state == "merged" { parts.append(tr("mergée")) } else if pr.state == "closed" { parts.append(tr("fermée")) } else {
+      if pr.draft == true { parts.append(tr("brouillon")) }
+      switch pr.checks { case "pass": parts.append(tr("CI verte")); case "fail": parts.append(tr("CI rouge")); case "pending": parts.append(tr("CI en cours")); default: break }
+      switch pr.review { case "approved": parts.append(tr("approuvée")); case "changes": parts.append(tr("changements demandés")); default: parts.append(tr("en revue")) }
     }
-    return parts.joined(separator: " · ") + " : ouvrir sur GitHub"
+    return tr("%@ : ouvrir sur GitHub", parts.joined(separator: " · "))
   }
 }
 

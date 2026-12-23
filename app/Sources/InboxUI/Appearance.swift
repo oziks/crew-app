@@ -1,4 +1,5 @@
 import AppKit
+import InboxCore
 
 // The look of every Inbox app (panel, IDE, IDE 2), set in the IDE's settings: the system's, light or dark. Kept in a
 // defaults domain they share; a change is broadcast so the running ones follow at once.
@@ -8,7 +9,7 @@ public enum Appearance: String, CaseIterable, Sendable {
   static let defaults = UserDefaults(suiteName: "local.notion-inbox.shared")
   static let changed = Notification.Name("local.notion-inbox.appearance")
 
-  public var label: String { switch self { case .system: "Système"; case .light: "Clair"; case .dark: "Sombre" } }
+  public var label: String { switch self { case .system: tr("Système"); case .light: tr("Clair"); case .dark: tr("Sombre") } }
 
   public static var current: Appearance { defaults?.string(forKey: "appearance").flatMap(Appearance.init) ?? .system }
 

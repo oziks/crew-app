@@ -374,7 +374,7 @@ enum NetworkCanvas {
       if n.kind == .agent || n.kind == .pilot {
         // Its step of work, live: what it does and for how long; else what it waits for.
         let step: (String, Color)? = o.activity[n.id].map { (stepText($0, now: o.stepNow ?? Date(timeIntervalSinceReferenceDate: now)), Ink.cyan) }
-          ?? (n.state == .waiting ? ("t’attend", Ink.amberDot) : n.state == .failed ? ("échec", Ink.red) : nil)
+          ?? (n.state == .waiting ? (AgentState.needsOk.label, Ink.amberDot) : n.state == .failed ? (AgentState.failed.label, Ink.red) : nil)
         if let (line, col) = step {
           let cut = line.count > 44 ? String(line.prefix(43)) + "…" : line
           ctx.draw(Text(cut).font(.system(size: 10)).foregroundColor(col.opacity(0.9 * a)), at: CGPoint(x: p.x, y: p.y + r + 21), anchor: .top)
@@ -530,7 +530,7 @@ struct NetworkPage: View {
     var changed = false
     if let s = fx.spawn { stage.subs[s.id] = s; changed = true }
     if let id = fx.end, stage.subs.removeValue(forKey: id) != nil {
-      stage.send(NetSignal(from: id, to: "agent:\(agentId)", what: "rapport"))
+      stage.send(NetSignal(from: id, to: "agent:\(agentId)", what: tr("rapport")))
       changed = true
     }
     if changed { stage.set(graph()) }
@@ -589,7 +589,7 @@ struct NetworkPage: View {
       .overlay(alignment: .topLeading) { inspector }
       .overlay(alignment: .top) {
         if model.networkDemo {
-          Text("Démo · événements simulés").font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.faint)
+          Text(tr("Démo · événements simulés")).font(.system(size: 11, weight: .medium)).foregroundStyle(Ink.faint)
             .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(Ink.fill)).padding(.top, 16)
         }
       }
@@ -602,7 +602,7 @@ struct NetworkPage: View {
       // A ticket new to the inbox came from Notion; a PR new on a ticket, from GitHub.
       let before = Dictionary(old.map { ($0.id, $0.prs.count) }, uniquingKeysWith: { a, _ in a })
       for t in new {
-        if before[t.id] == nil, !old.isEmpty { stage.send(NetSignal(from: NetworkBuild.notion, to: NetworkBuild.inbox, what: "nouveau ticket #\(t.id)")) }
+        if before[t.id] == nil, !old.isEmpty { stage.send(NetSignal(from: NetworkBuild.notion, to: NetworkBuild.inbox, what: tr("nouveau ticket #%d", t.id))) }
         else if let n = before[t.id], t.prs.count > n { stage.send(NetSignal(from: NetworkBuild.github, to: NetworkBuild.inbox, tone: .success, what: "PR #\(t.prs.last?.number ?? 0)")) }
       }
     }
@@ -685,36 +685,36 @@ struct NetworkPage: View {
 
   var bar: some View {
     HStack(spacing: 6) {
-      BarButton(title: "Ajuster", key: "F") { focus = nil; stage.fit(size); stage.autoFit = true }
+      BarButton(title: tr("Ajuster"), key: "F") { focus = nil; stage.fit(size); stage.autoFit = true }
       Menu {
         let agents = stage.graph.nodes.filter { ($0.kind == .agent || $0.kind == .pilot) }
-        if agents.isEmpty { Text("Aucun agent") }
-        ForEach(agents) { n in Button(n.label + (n.state == .working ? "  · au travail" : "")) { stage.follow = n.id; stage.targetScale = max(stage.targetScale, 1.6) } }
-        if stage.follow != nil { Divider(); Button("Arrêter de suivre") { stage.follow = nil } }
-      } label: { BarLabel(title: stage.follow.flatMap { stage.graph.node($0)?.label }.map { "Suivre · " + $0 } ?? "Suivre") }
+        if agents.isEmpty { Text(tr("Aucun agent")) }
+        ForEach(agents) { n in Button(n.state == .working ? tr("%@  · travaille", n.label) : n.label) { stage.follow = n.id; stage.targetScale = max(stage.targetScale, 1.6) } }
+        if stage.follow != nil { Divider(); Button(tr("Arrêter de suivre")) { stage.follow = nil } }
+      } label: { BarLabel(title: stage.follow.flatMap { stage.graph.node($0)?.label }.map { tr("Suivre · %@", $0) } ?? tr("Suivre")) }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
       Menu {
-        Picker("Filtre", selection: $filter) {
-          Text("Tout").tag(Filter.all)
-          Text("Au travail").tag(Filter.working)
-          Text("T’attend").tag(Filter.waiting)
+        Picker(tr("Filtre"), selection: $filter) {
+          Text(tr("Tout")).tag(Filter.all)
+          Text(AgentState.working.head).tag(Filter.working)
+          Text(AgentState.needsOk.head).tag(Filter.waiting)
           let repos = stage.graph.nodes.filter { $0.kind == .repo }.map(\.label)
           if !repos.isEmpty { Divider() }
           ForEach(repos, id: \.self) { Text($0).tag(Filter.repo($0)) }
         }.pickerStyle(.inline)
       } label: { BarLabel(title: filterTitle) }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-      BarToggle(title: "Libellés", on: $labels)
-      if !model.networkDemo { BarToggle(title: "Tous les tickets", on: $secondary) }
-      BarButton(title: "Plein écran") { NSApp.keyWindow?.toggleFullScreen(nil) }
+      BarToggle(title: tr("Libellés"), on: $labels)
+      if !model.networkDemo { BarToggle(title: tr("Tous les tickets"), on: $secondary) }
+      BarButton(title: tr("Plein écran")) { NSApp.keyWindow?.toggleFullScreen(nil) }
     }
   }
 
   var filterTitle: String {
     switch filter {
-    case .all: "Filtre"
-    case .working: "Au travail"
-    case .waiting: "T’attend"
+    case .all: tr("Filtre")
+    case .working: AgentState.working.head
+    case .waiting: AgentState.needsOk.head
     case .repo(let r): r
     }
   }
@@ -725,17 +725,17 @@ struct NetworkPage: View {
     let shown = Set(NetworkBuild.graph(topics: model.topics, agents: model.agents, waiting: waiting, hidden: model.closedTabs).nodes.compactMap(\.agentId))
     let n = model.agents.filter { shown.contains($0.id) && !NetworkBuild.active($0, waiting: waiting) && $0.kind != "pilot" }.count
     if !model.networkDemo, n > 0 {
-      BarToggle(title: resting ? "Masquer les \(n) au repos" : "\(n) au repos", on: $resting)
+      BarToggle(title: resting ? tr("Masquer les %d en pause", n) : tr("%d en pause", n), on: $resting)
     }
   }
 
   var legend: some View {
     HStack(spacing: 14) {
-      LegendDot(color: Ink.cyan, label: "au travail (l’arc tourne : il réfléchit)")
-      LegendDot(color: Ink.amberDot, label: "t’attend")
-      LegendDot(color: Ink.red, label: "échec")
-      LegendDot(color: Ink.green, label: "terminé, PR")
-      LegendDot(color: Ink.blueLight, label: "vers toi")
+      LegendDot(color: Ink.cyan, label: tr("travaille (l’arc tourne : il réfléchit)"))
+      LegendDot(color: Ink.amberDot, label: AgentState.needsOk.label)
+      LegendDot(color: Ink.red, label: AgentState.failed.label)
+      LegendDot(color: Ink.green, label: tr("terminé, PR"))
+      LegendDot(color: Ink.blueLight, label: tr("vers toi"))
     }
     .font(.system(size: 11)).foregroundStyle(Ink.faint)
   }
@@ -747,7 +747,7 @@ struct NetworkPage: View {
       VStack(alignment: .leading, spacing: 6) {
         Text("\(name(e.a))  ↔  \(name(e.b))").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.bright)
         if events.isEmpty {
-          Text("Rien n’est passé par ce lien depuis l’ouverture.").font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+          Text(tr("Rien n’est passé par ce lien depuis l’ouverture.")).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
         }
         ForEach(Array(events.prefix(8).enumerated()), id: \.offset) { _, l in
           HStack(spacing: 8) {

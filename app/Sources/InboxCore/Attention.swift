@@ -33,7 +33,7 @@ public enum Attention {
   public static func message(_ news: [Entry]) -> (title: String, body: String)? {
     guard let first = news.first else { return nil }
     if news.count == 1 { return ("#\(first.id) \(first.title)", first.line) }
-    return ("\(news.count) choses t’attendent", news.prefix(4).map { "#\($0.id) \($0.title) · \($0.why.label)" }.joined(separator: "\n")
-      + (news.count > 4 ? "\n+ \(news.count - 4) autres" : ""))
+    return (tr("%d choses t’attendent", news.count), news.prefix(4).map { "#\($0.id) \($0.title) · \($0.why.label)" }.joined(separator: "\n")
+      + (news.count > 4 ? "\n" + tr("+ %d autres", news.count - 4) : ""))
   }
 }

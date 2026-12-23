@@ -25,10 +25,14 @@ struct SettingsPage: View {
   @State private var query = ""
   @State private var lastDays = "30" // the delay the switch puts back
   @State private var lastReviewer = CrewConfig.string("settings.github.rereview") ?? "" // the login the switch puts back
+  @State private var aiLanguage = CrewConfig.string("aiLanguage") ?? "en" // the engine's default
   @AppStorage(Links.github.key, store: Store.defaults) private var githubLink = ""
   @AppStorage(Links.notion.key, store: Store.defaults) private var notionLink = ""
 
-  private static let days = [(1, "L"), (2, "M"), (3, "M"), (4, "J"), (5, "V"), (6, "S"), (7, "D")]
+  private static var days: [(Int, String)] {
+    L10n.isEnglish ? [(1, "M"), (2, "T"), (3, "W"), (4, "T"), (5, "F"), (6, "S"), (7, "S")]
+      : [(1, "L"), (2, "M"), (3, "M"), (4, "J"), (5, "V"), (6, "S"), (7, "D")]
+  }
   private static let every = ["5", "10", "15", "20", "30"]
 
   var page: SettingsMap.Page { SettingsMap.pages.first { $0.title == model.settingsPage } ?? SettingsMap.pages[0] }
@@ -37,7 +41,7 @@ struct SettingsPage: View {
     VStack(spacing: 0) {
       HStack(spacing: 10) {
         Icon(.settings, size: 18, line: 1.45).foregroundStyle(Ink.muted)
-        Text("Réglages").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.bright)
+        Text(tr("Réglages")).font(.system(size: 16, weight: .semibold)).foregroundStyle(Ink.bright)
         Spacer(minLength: 12)
         if let error {
           HStack(spacing: 6) { Circle().fill(Ink.red).frame(width: 6, height: 6); Text(error).lineLimit(1) }
@@ -52,7 +56,7 @@ struct SettingsPage: View {
         ScrollViewReader { proxy in
           ScrollView {
             VStack(alignment: .leading, spacing: 30) {
-              Text(page.title).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright).id(page.title)
+              Text(tr(page.title)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright).id(page.title)
               ForEach(page.sections, id: \.title) { section($0.title) }
             }
             .environment(\.settingsPageTitle, page.title)
@@ -72,7 +76,7 @@ struct SettingsPage: View {
       .background(Color.clear.contentShape(Rectangle()).onTapGesture { NSApp.keyWindow?.makeFirstResponder(nil) })
     }
     .task {
-      do { prod = try await model.engine.settings(); loaded = true } catch { self.error = "Moteur injoignable : réglages du moteur en lecture seule" }
+      do { prod = try await model.engine.settings(); loaded = true } catch { self.error = tr("Moteur injoignable : réglages du moteur en lecture seule") }
       if let d = prod["cleanup.days"], d != "0" { lastDays = d }
       if let r = prod["github.rereview"], !r.isEmpty { lastReviewer = r }
       memories = (try? await model.engine.memories()) ?? []
@@ -104,7 +108,7 @@ struct SettingsPage: View {
     return VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 7) {
         Icon(.search, size: 13, line: 1.6).foregroundStyle(Ink.faint)
-        TextField("", text: $query, prompt: Text("Chercher un réglage").foregroundColor(Ink.faint))
+        TextField("", text: $query, prompt: Text(tr("Chercher un réglage")).foregroundColor(Ink.faint))
           .textFieldStyle(.plain).font(.system(size: 12.5))
           .onSubmit { if let first = found.first { model.settingsPage = first } }
         if !query.isEmpty {
@@ -117,12 +121,12 @@ struct SettingsPage: View {
       ForEach(SettingsMap.groups, id: \.title) { g in
         let pages = g.pages.filter { found.contains($0.title) }
         if !pages.isEmpty {
-          Text(g.title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.faint)
+          Text(tr(g.title)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.faint)
             .padding(.horizontal, 10).padding(.top, g.title == SettingsMap.groups.first?.title ? 0 : 12).padding(.bottom, 4)
           ForEach(pages, id: \.title) { p in
             let on = model.settingsPage == p.title
             Button { model.settingsPage = p.title } label: {
-              Text(p.title).font(.system(size: 13, weight: on ? .semibold : .regular))
+              Text(tr(p.title)).font(.system(size: 13, weight: on ? .semibold : .regular))
                 .foregroundStyle(on ? Ink.bright : Ink.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10).frame(height: 28)
@@ -134,7 +138,7 @@ struct SettingsPage: View {
         }
       }
       if found.isEmpty {
-        Text("Aucun réglage").font(.system(size: 12.5)).foregroundStyle(Ink.faint).padding(.horizontal, 10)
+        Text(tr("Aucun réglage")).font(.system(size: 12.5)).foregroundStyle(Ink.faint).padding(.horizontal, 10)
       }
       Spacer()
     }
@@ -147,6 +151,7 @@ struct SettingsPage: View {
   @ViewBuilder func section(_ title: String) -> some View {
     switch title {
     case "Apparence": appearance
+    case "Langue": language
     case "Liens": links
     case "Mise en prod": production
     case "Ce que tes agents retiennent": remembered
@@ -166,12 +171,12 @@ struct SettingsPage: View {
   var rereview: some View {
     let login = prod["github.rereview"] ?? ""
     let on = !login.isEmpty
-    return SettingsSection("Revue après commit", note: "Chaque nouveau commit sur la PR d’un ticket (le tien ou celui d’un agent) redemande la revue. Vu au prochain passage du moteur sur la PR : en quelques minutes.") {
-      SettingsRow("Redemander une revue", detail: "À chaque nouveau commit sur une PR ouverte, hors brouillon") {
-        Toggle("Redemander une revue", isOn: Binding(get: { on }, set: { prod["github.rereview"] = $0 ? lastReviewer : "" }))
+    return SettingsSection("Revue après commit", note: tr("Chaque nouveau commit sur la PR d’un ticket (le tien ou celui d’un agent) redemande la revue. Vu au prochain passage du moteur sur la PR : en quelques minutes.")) {
+      SettingsRow(tr("Redemander une revue"), detail: tr("À chaque nouveau commit sur une PR ouverte, hors brouillon")) {
+        Toggle(tr("Redemander une revue"), isOn: Binding(get: { on }, set: { prod["github.rereview"] = $0 ? lastReviewer : "" }))
           .toggleStyle(.switch).controlSize(.small).labelsHidden().tint(Ink.blue)
       }
-      SettingsRow("À") {
+      SettingsRow(tr("À")) {
         InlineValue(model: model, key: "github.rereview", value: on ? login : lastReviewer, placeholder: "review-bot", width: 160, mono: true,
                     accept: { $0.range(of: #"^[A-Za-z0-9][A-Za-z0-9-]{0,38}(\[bot\])?$"#, options: .regularExpression) != nil }) { v in
           let v = v.isEmpty ? lastReviewer : v
@@ -187,9 +192,9 @@ struct SettingsPage: View {
   // Crew on the phone (engine/phone.mjs): on or off; on, the QR that opens the setup page with the pairing code beside
   // it, renewed when it expires; the phones paired, each removable.
   var phoneSection: some View {
-    SettingsSection("Téléphone", note: "Ton téléphone, sur le même Wi‑Fi que ce Mac, voit ce qui t’attend avec son contexte et y répond : autorisations, questions, plans. Les cartes et les « toujours autoriser » restent ici. Éteint, rien n’écoute au-delà de ce Mac.") {
-      SettingsRow("Crew sur le téléphone", detail: phone.on ? (phone.address.map { "Sur le Wi‑Fi, à \($0)" } ?? "Sur le Wi‑Fi") : (phone.error ?? "Éteint")) {
-        Toggle("Crew sur le téléphone", isOn: Binding(get: { phone.on }, set: { on in
+    SettingsSection("Téléphone", note: tr("Ton téléphone, sur le même Wi‑Fi que ce Mac, voit ce qui t’attend avec son contexte et y répond : autorisations, questions, plans. Les cartes et les « toujours autoriser » restent ici. Éteint, rien n’écoute au-delà de ce Mac.")) {
+      SettingsRow(tr("Crew sur le téléphone"), detail: phone.on ? (phone.address.map { tr("Sur le Wi‑Fi, à %@", $0) } ?? tr("Sur le Wi‑Fi")) : (phone.error ?? tr("Éteint"))) {
+        Toggle(tr("Crew sur le téléphone"), isOn: Binding(get: { phone.on }, set: { on in
           Task { if let s = try? await model.engine.setPhone(on) { phone = s; phoneCode = nil; if on { await renewCode() } } }
         })).toggleStyle(.switch).controlSize(.small).labelsHidden().tint(Ink.blue)
       }
@@ -200,12 +205,12 @@ struct SettingsPage: View {
               .padding(10).background(Color.white).clipShape(RoundedRectangle(cornerRadius: 10))
           }
           VStack(alignment: .leading, spacing: 8) {
-            Text("1. Scanne le QR avec l’appareil photo : il ouvre la page d’installation (certificat, puis l’app).").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
-            Text("2. Dans l’app installée, entre ce code :").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+            Text(tr("1. Scanne le QR avec l’appareil photo : il ouvre la page d’installation (certificat, puis l’app).")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+            Text(tr("2. Dans l’app installée, entre ce code :")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
             Text(code.code).font(.system(size: 30, weight: .semibold, design: .monospaced)).kerning(6).foregroundStyle(Ink.bright).textSelection(.enabled)
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
               let left = max(0, Int((code.expires ?? .now).timeIntervalSince(ctx.date)))
-              Text(left > 0 ? "Valable encore \(left / 60):\(String(format: "%02d", left % 60)), une seule fois" : "Expiré : un nouveau arrive…")
+              Text(left > 0 ? tr("Valable encore %d:%02d, une seule fois", left / 60, left % 60) : tr("Expiré : un nouveau arrive…"))
                 .font(.system(size: 11.5)).foregroundStyle(Ink.faint)
                 .task(id: left == 0) { if left == 0 { await renewCode() } }
             }
@@ -215,9 +220,9 @@ struct SettingsPage: View {
         .padding(.vertical, 10)
       }
       ForEach(phone.phones) { p in
-        SettingsRow(p.name, detail: "Appairé " + Self.day(p.pairedAt) + (p.seenAt.map { " · vu " + Self.day($0) } ?? "")
-                    + (p.notifies == true ? " · notifications" : " · sans notifications")) {
-          Button("Retirer") { Task { try? await model.engine.removePhone(p.id); phone = (try? await model.engine.phone()) ?? phone } }
+        SettingsRow(p.name, detail: tr("Appairé %@", Self.day(p.pairedAt)) + (p.seenAt.map { tr(" · vu %@", Self.day($0)) } ?? "")
+                    + (p.notifies == true ? tr(" · notifications") : tr(" · sans notifications"))) {
+          Button(tr("Retirer")) { Task { try? await model.engine.removePhone(p.id); phone = (try? await model.engine.phone()) ?? phone } }
             .buttonStyle(.borderless).foregroundStyle(Ink.red)
         }
       }
@@ -248,7 +253,8 @@ struct SettingsPage: View {
   static func day(_ iso: String) -> String {
     let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     guard let d = f.date(from: iso) else { return "" }
-    return d.formatted(.relative(presentation: .named)).replacingOccurrences(of: "dans ", with: "")
+    return d.formatted(Date.RelativeFormatStyle(presentation: .named, locale: L10n.locale))
+      .replacingOccurrences(of: "dans ", with: "").replacingOccurrences(of: "in ", with: "")
   }
 
   // The cleanup (engine/cleanup.mjs): on or off, and its delay in days (0 in the engine: off).
@@ -256,12 +262,12 @@ struct SettingsPage: View {
     let days = prod["cleanup.days"] ?? "30"
     let on = days != "0"
     return VStack(alignment: .leading, spacing: 30) {
-      SettingsSection("Nettoyage", note: "Part : le worktree du ticket et les captures de ses agents. Reste : le ticket, sa page Notion et ses conversations. Un worktree avec des fichiers modifiés ou des commits non poussés est toujours gardé ; tes autres worktrees ne sont jamais touchés. Passage au démarrage du moteur, puis chaque jour.") {
-        SettingsRow("Nettoyage automatique", detail: "Libère le disque d’un ticket terminé ou ignoré, sans activité depuis") {
-          Toggle("Nettoyage automatique", isOn: Binding(get: { on }, set: { prod["cleanup.days"] = $0 ? lastDays : "0" }))
+      SettingsSection("Nettoyage", note: tr("Part : le worktree du ticket et les captures de ses agents. Reste : le ticket, sa page Notion et ses conversations. Un worktree avec des fichiers modifiés ou des commits non poussés est toujours gardé ; tes autres worktrees ne sont jamais touchés. Passage au démarrage du moteur, puis chaque jour.")) {
+        SettingsRow(tr("Nettoyage automatique"), detail: tr("Libère le disque d’un ticket terminé ou ignoré, sans activité depuis")) {
+          Toggle(tr("Nettoyage automatique"), isOn: Binding(get: { on }, set: { prod["cleanup.days"] = $0 ? lastDays : "0" }))
             .toggleStyle(.switch).controlSize(.small).labelsHidden().tint(Ink.blue)
         }
-        SettingsRow("Après") {
+        SettingsRow(tr("Après")) {
           HStack(spacing: 6) {
             InlineValue(model: model, key: "cleanup.days", value: on ? days : lastDays, placeholder: "30", width: 70, mono: true,
                         accept: { $0.range(of: #"^[1-9]\d{0,3}$"#, options: .regularExpression) != nil }) { v in
@@ -269,7 +275,7 @@ struct SettingsPage: View {
               lastDays = v
               prod["cleanup.days"] = v
             }
-            Text("jours").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+            Text(tr("jours")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
           }
           .disabled(!on).opacity(on ? 1 : 0.45)
         }
@@ -280,8 +286,8 @@ struct SettingsPage: View {
 
   var appearance: some View {
     SettingsSection("Apparence") {
-      SettingsRow("Thème", detail: "Pour le panneau et l’IDE") {
-        Picker("Thème", selection: $look) {
+      SettingsRow(tr("Thème"), detail: tr("Pour le panneau et l’IDE")) {
+        Picker(tr("Thème"), selection: $look) {
           ForEach(Appearance.allCases, id: \.self) { Text($0.label).tag($0) }
         }
         .pickerStyle(.segmented).labelsHidden().frame(width: 230)
@@ -290,8 +296,29 @@ struct SettingsPage: View {
     }
   }
 
+  // The app's language, applied at once (AppLanguage); the agents', read by the engine when it starts an agent.
+  var language: some View {
+    SettingsSection("Langue", note: tr("La langue des agents vaut pour le prochain agent lancé ; ceux en cours gardent la leur.")) {
+      SettingsRow(tr("Langue de l’app")) {
+        languagePicker(tr("Langue de l’app"), Binding(get: { AppLanguage.shared.code }, set: { AppLanguage.shared.set($0) }))
+      }
+      SettingsRow(tr("Les agents te répondent en")) {
+        languagePicker(tr("Les agents te répondent en"), Binding(get: { aiLanguage }, set: { aiLanguage = $0; CrewConfig.set("aiLanguage", $0) }))
+      }
+    }
+  }
+
+  // Each language in its own name, whatever the app's.
+  func languagePicker(_ title: String, _ selection: Binding<String>) -> some View {
+    Picker(title, selection: selection) {
+      Text(verbatim: "Français").tag("fr")
+      Text(verbatim: "English").tag("en")
+    }
+    .pickerStyle(.segmented).labelsHidden().frame(width: 230)
+  }
+
   var links: some View {
-    SettingsSection("Liens", note: "Les badges GitHub et Notion de la barre : chacun s’ouvre dans son onglet de Chrome, toujours le même. Vide : le lien par défaut.") {
+    SettingsSection("Liens", note: tr("Les badges GitHub et Notion de la barre : chacun s’ouvre dans son onglet de Chrome, toujours le même. Vide : le lien par défaut.")) {
       SettingsRow(Links.github.name, mark: BrandMark.github) {
         InlineValue(model: model, key: Links.github.key, value: githubLink, placeholder: Links.github.fallback, width: 360) { Links.set(Links.github, $0) }
       }
@@ -302,18 +329,18 @@ struct SettingsPage: View {
   }
 
   var production: some View {
-    SettingsSection("Mise en prod", note: "Pour les rappels « en prod » : ces jours-là, à partir de cette heure, le moteur lit le commit servi en prod et rappelle chaque ticket dont les PR mergées y sont.") {
-      SettingsRow("URL de version", detail: "Vide : pas de rappel") {
-        InlineValue(model: model, key: "prod.url", value: prod["prod.url"] ?? "", placeholder: "Aucune", width: 320) { prod["prod.url"] = $0 }
+    SettingsSection("Mise en prod", note: tr("Pour les rappels « en prod » : ces jours-là, à partir de cette heure, le moteur lit le commit servi en prod et rappelle chaque ticket dont les PR mergées y sont.")) {
+      SettingsRow(tr("URL de version"), detail: tr("Vide : pas de rappel")) {
+        InlineValue(model: model, key: "prod.url", value: prod["prod.url"] ?? "", placeholder: tr("Aucune"), width: 320) { prod["prod.url"] = $0 }
       }
-      SettingsRow("À partir de") {
+      SettingsRow(tr("À partir de")) {
         InlineValue(model: model, key: "prod.from", value: prod["prod.from"] ?? "", placeholder: "10:00", width: 120, mono: true,
                     accept: { $0.range(of: #"^([01]?\d|2[0-3]):[0-5]\d$"#, options: .regularExpression) != nil }) { prod["prod.from"] = $0 }
       }
-      SettingsRow("Vérifier toutes les") {
+      SettingsRow(tr("Vérifier toutes les")) {
         ChoiceValue(value: (prod["prod.every"] ?? "10") + " min", choices: Self.every.map { ($0, "\($0) min") }) { prod["prod.every"] = $0 }
       }
-      SettingsRow("Jours") {
+      SettingsRow(tr("Jours")) {
         HStack(spacing: 4) {
           ForEach(Self.days, id: \.0) { d, letter in
             let on = activeDays.contains(d)
@@ -335,13 +362,13 @@ struct SettingsPage: View {
 
   var remembered: some View {
     SettingsSection("Ce que tes agents retiennent", count: memories.count,
-                    note: "Les autorisations passent sans te le demander, les consignes ouvrent chaque nouvel agent. Jamais autorisés, quoi que tu répondes : push en force ou vers main, merge, suppressions, écritures Notion, Slack ou mail.") {
+                    note: tr("Les autorisations passent sans te le demander, les consignes ouvrent chaque nouvel agent. Jamais autorisés, quoi que tu répondes : push en force ou vers main, merge, suppressions, écritures Notion, Slack ou mail.")) {
       if memories.isEmpty {
-        SettingsRow("Rien pour l’instant", detail: "« Toujours autoriser » sur une demande, ou « Retenir ? » quand tu donnes une règle à un agent, les garde ici.") { EmptyView() }
+        SettingsRow(tr("Rien pour l’instant"), detail: tr("« Toujours autoriser » sur une demande, ou « Retenir ? » quand tu donnes une règle à un agent, les garde ici.")) { EmptyView() }
       }
       ForEach(memories) { m in
         SettingsRow(m.text, detail: Self.applies(m), mono: m.kind == "permission") {
-          GhostButton(title: "Oublier", key: "") { forget(m.id) }
+          GhostButton(title: tr("Oublier"), key: "") { forget(m.id) }
         }
       }
     }
@@ -350,15 +377,15 @@ struct SettingsPage: View {
   // The sites beyond the local stack: a session the user logged into themselves, the autonomy they gave, by host.
   var browser: some View {
     SettingsSection("Navigateur de test", count: sites.count,
-                    note: "Le navigateur de test de tes agents : leur Chrome sans fenêtre, jamais ton profil. Une session : tu t’es connecté toi-même dans une fenêtre à part, chaque agent la reprend jusqu’à ce que le site l’expire. Autonome : tes agents y cliquent et y saisissent sans te le demander, sur ce site exact. Envoi de fichier et code brut te sont toujours demandés.") {
+                    note: tr("Le navigateur de test de tes agents : leur Chrome sans fenêtre, jamais ton profil. Une session : tu t’es connecté toi-même dans une fenêtre à part, chaque agent la reprend jusqu’à ce que le site l’expire. Autonome : tes agents y cliquent et y saisissent sans te le demander, sur ce site exact. Envoi de fichier et code brut te sont toujours demandés.")) {
       if sites.isEmpty {
-        SettingsRow("Aucun site pour l’instant", detail: "« Me connecter » ou « Toujours autoriser » sur la carte d’un agent les garde ici.") { EmptyView() }
+        SettingsRow(tr("Aucun site pour l’instant"), detail: tr("« Me connecter » ou « Toujours autoriser » sur la carte d’un agent les garde ici.")) { EmptyView() }
       }
       ForEach(sites) { s in
         SettingsRow(s.host, detail: Self.siteDetail(s), mono: true) {
           HStack(spacing: 8) {
-            if s.session_at != nil { GhostButton(title: "Oublier la session", key: "") { site { try await model.engine.forgetSession(s.host) } } }
-            if s.autonomous { GhostButton(title: "Retirer l’autonomie", key: "") { site { try await model.engine.revokeAutonomy(s.host) } } }
+            if s.session_at != nil { GhostButton(title: tr("Oublier la session"), key: "") { site { try await model.engine.forgetSession(s.host) } } }
+            if s.autonomous { GhostButton(title: tr("Retirer l’autonomie"), key: "") { site { try await model.engine.revokeAutonomy(s.host) } } }
           }
         }
       }
@@ -372,14 +399,14 @@ struct SettingsPage: View {
       if bases.isEmpty {
         SettingsSection("Statuts Notion", note: Self.statusNote) {
           if let e = basesError {
-            SettingsRow("Statuts illisibles", detail: e) { EmptyView() }
+            SettingsRow(tr("Statuts illisibles"), detail: e) { EmptyView() }
           } else {
-            SettingsRow("Aucune base pour l’instant", detail: "Tes bases suivies et celles de tes tickets apparaissent ici dès que le moteur a lu leurs statuts.") { EmptyView() }
+            SettingsRow(tr("Aucune base pour l’instant"), detail: tr("Tes bases suivies et celles de tes tickets apparaissent ici dès que le moteur a lu leurs statuts.")) { EmptyView() }
           }
         }
       }
       ForEach(Array(bases.enumerated()), id: \.element.id) { n, base in
-        SettingsSection("Statuts · " + base.title, note: n == bases.count - 1 ? Self.statusNote : nil) {
+        SettingsSection(tr("Statuts · %@", base.title), note: n == bases.count - 1 ? Self.statusNote : nil) {
           ForEach(NotionStatuses.Role.allCases, id: \.self) { role in
             SettingsRow(role.label, detail: base.detail(role)) {
               ChoiceValue(value: base.value(role), choices: base.choices) { setRole(base.id, role, $0) }
@@ -398,7 +425,9 @@ struct SettingsPage: View {
     }
   }
 
-  static let statusNote = "Crew ne recule jamais un statut et n’écrit rien d’autre dans Notion. Le fix que tu lances passe le ticket en cours directement ; la revue et le prochain déploiement arrivent en cartes, appliquées par toi."
+  static var statusNote: String {
+    tr("Crew ne recule jamais un statut et n’écrit rien d’autre dans Notion. Le fix que tu lances passe le ticket en cours directement ; la revue et le prochain déploiement arrivent en cartes, appliquées par toi.")
+  }
 
   func setRole(_ base: String, _ role: NotionStatuses.Role, _ value: String) {
     Task {
@@ -411,7 +440,7 @@ struct SettingsPage: View {
   var models: some View {
     SettingsSection("Modèle et effort", note: AgentModels.note) {
       if uses.isEmpty {
-        SettingsRow("Moteur injoignable", detail: "Les modèles de tes agents apparaissent ici dès que le moteur répond.") { EmptyView() }
+        SettingsRow(tr("Moteur injoignable"), detail: tr("Les modèles de tes agents apparaissent ici dès que le moteur répond.")) { EmptyView() }
       }
       ForEach(uses) { u in
         SettingsRow(u.label, detail: u.detail) {
@@ -436,8 +465,8 @@ struct SettingsPage: View {
   // "Connecté · 2 h · Autonome, tous tes agents".
   static func siteDetail(_ s: EngineClient.Site) -> String {
     var parts: [String] = []
-    if let at = s.session_at { parts.append("Connecté" + (Clock.parse(at).map { " · " + Clock.ago($0) } ?? "")) }
-    if s.autonomous { parts.append("Autonome, tous tes agents") }
+    if let at = s.session_at { parts.append(tr("Connecté") + (Clock.parse(at).map { " · " + Clock.ago($0) } ?? "")) }
+    if s.autonomous { parts.append(tr("Autonome, tous tes agents")) }
     return parts.joined(separator: " · ")
   }
 
@@ -449,8 +478,9 @@ struct SettingsPage: View {
 
   // What a memory is, what it applies to, and how much it served.
   static func applies(_ m: EngineClient.Memory) -> String {
-    let what = m.kind == "permission" ? "Autorisation · tous tes agents, sans te le demander" : "Consigne · " + ProposedAction.scopeLabel(m.scope).lowercased()
-    let used = m.uses == 0 ? "pas encore servie" : "a servi \(m.uses) fois" + (Clock.parse(m.used_at).map { ", la dernière " + Clock.ago($0) } ?? "")
+    let what = m.kind == "permission" ? tr("Autorisation · tous tes agents, sans te le demander") : tr("Consigne · %@", ProposedAction.scopeLabel(m.scope).lowercased())
+    let used = m.uses == 0 ? tr("pas encore servie")
+      : Clock.parse(m.used_at).map { tr("a servi %d fois, la dernière %@", m.uses, Clock.ago($0)) } ?? tr("a servi %d fois", m.uses)
     return what + " · " + used
   }
 
@@ -486,7 +516,7 @@ struct SettingsSection<Content: View>: View {
     VStack(alignment: .leading, spacing: 0) {
       if title != pageTitle || (count ?? 0) > 0 {
         HStack(spacing: 6) {
-          if title != pageTitle { Text(title).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted) }
+          if title != pageTitle { Text(tr(title)).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted) }
           if let count, count > 0 { Text(verbatim: "\(count)").font(.system(size: 11.5, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.faint) }
         }
         .padding(.bottom, 6)
@@ -582,7 +612,7 @@ struct InlineValue: View {
     .onTapGesture { if !editing { model.settingsEdit = key } }
     // Another value taken in hand: this one is kept first.
     .onChange(of: model.settingsEdit) { old, new in if old == key, let new, new != key { keep() } }
-    .help(editing ? "↵ enregistre, Esc annule" : "Modifier")
+    .help(editing ? tr("↵ enregistre, Esc annule") : tr("Modifier"))
     .padding(.trailing, -8) // the text on the rows' right edge, the hover spilling into the margin
   }
 

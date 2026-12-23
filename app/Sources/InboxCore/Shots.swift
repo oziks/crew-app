@@ -33,9 +33,9 @@ public struct Shot: Decodable, Identifiable, Equatable, Hashable, Sendable {
   public var title: String { page.flatMap { $0.isEmpty ? nil : $0 } ?? (path as NSString).lastPathComponent }
   // What led to it, in a line: the step, else what it captured.
   public var detail: String {
-    if let element, !element.isEmpty { return "Capture de « \(element) »" }
+    if let element, !element.isEmpty { return tr("Capture de « %@ »", element) }
     if let step, !step.isEmpty { return step }
-    return fullPage == true ? "Page entière" : "Capture"
+    return fullPage == true ? tr("Page entière") : tr("Capture")
   }
   // The host the page was on, when it is not the usual local stack: worth saying.
   public var host: String? { url.flatMap { URL(string: $0)?.host } }

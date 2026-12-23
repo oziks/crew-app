@@ -6,7 +6,7 @@ import SwiftUI
 // Layout of the canvas mock (IDE.dc.html): the inbox on the left, agent tabs in the middle, the ticket on the right.
 
 enum AgentLook {
-  static func kind(_ k: String) -> String { k == "chat" ? "libre" : k == "pilot" ? "pilote" : k }
+  static func kind(_ k: String) -> String { AgentKind.label(k) }
   static func color(_ status: String?) -> Color {
     switch status {
     case "input": return Ink.amberDot
@@ -16,17 +16,13 @@ enum AgentLook {
     default: return Ink.faint.opacity(0.5)
     }
   }
-  static func label(_ status: String?) -> String {
-    switch status {
-    case "input": return "t’attend"
-    case "failed": return "en erreur"
-    case "working": return "au travail"
-    case "preparing": return "prépare son espace"
-    case "ended": return "terminé"
-    case "open": return "ouvert"
-    default: return ""
-    }
-  }
+  static func label(_ status: String?) -> String { AgentState.of(status: status).label }
+}
+
+// An agent's kind (fix, analyse, pilote, discussion) as a small muted badge, apart from its state.
+struct KindBadge: View {
+  var kind: String
+  var body: some View { Pill { Text(AgentLook.kind(kind)) }.fixedSize() }
 }
 
 // MARK: top bar
@@ -49,7 +45,7 @@ struct TopBar: View {
       Color.clear.frame(width: 64) // the window's traffic lights
       if let p = model.selectedPilot.flatMap({ model.agent($0) }) {
         Text(model.title(p)).fontWeight(.semibold).foregroundStyle(Ink.bright).lineLimit(1)
-        if let info = p.pilot { Text(verbatim: "pilote · \(info.done) sur \(info.total)").foregroundStyle(Ink.faint) }
+        if let info = p.pilot { Text(tr("pilote · %d sur %d", info.done, info.total)).foregroundStyle(Ink.faint) }
       } else if let t = model.topic {
         Text(t.bareTitle).fontWeight(.semibold).foregroundStyle(Ink.bright).lineLimit(1)
         Text(verbatim: "#\(t.id)").font(.mono(11.5)).foregroundStyle(Ink.faint)
@@ -60,12 +56,12 @@ struct TopBar: View {
       if let toast = model.toast {
         Text(toast).font(.system(size: 12)).foregroundStyle(Ink.soft).transition(.opacity)
       }
-      if let week = model.usage?.sevenDay { UsageGauge(label: "7 j", window: week) }
-      if let hours = model.usage?.fiveHour { UsageGauge(label: "5 h", window: hours) }
+      if let week = model.usage?.sevenDay { UsageGauge(label: tr("7 j"), window: week) }
+      if let hours = model.usage?.fiveHour { UsageGauge(label: tr("5 h"), window: hours) }
       if !model.connected { // said only when it is wrong
         HStack(spacing: 6) {
           Circle().fill(Ink.red).frame(width: 6, height: 6)
-          Text("Moteur hors ligne").foregroundStyle(Ink.red)
+          Text(tr("Moteur hors ligne")).foregroundStyle(Ink.red)
         }
       }
     }
@@ -132,10 +128,10 @@ struct NoAgent: View {
           SummaryCard(summary: model.summaries[t.id], unread: t.unread)
             .task(id: t.id) { for await s in Summaries.watch(t.id) { model.summaries[t.id] = s } }
           if let b = model.badge(t), let rex = b.rexId {
-            section("Agent dans Rex") {
-              StartRow(symbol: "arrow.down.circle", title: "Reprendre l’agent \(AgentLook.kind(b.kind)) dans l’IDE",
-                       detail: b.status == "working" ? "Il travaille encore dans Rex : attends qu’il t’attende."
-                         : "Sa conversation suit, et l’IDE le fait tourner à partir de maintenant.",
+            section(tr("Agent dans Rex")) {
+              StartRow(symbol: "arrow.down.circle", title: tr("Reprendre l’agent %@ dans l’IDE", AgentLook.kind(b.kind)),
+                       detail: b.status == "working" ? tr("Il travaille encore dans Rex : attends qu’il t’attende.")
+                         : tr("Sa conversation suit, et l’IDE le fait tourner à partir de maintenant."),
                        key: "↵", primary: true) { model.adopt(rex) }
                 .disabled(b.status == "working").opacity(b.status == "working" ? 0.5 : 1)
             }
@@ -143,19 +139,19 @@ struct NoAgent: View {
           // What the agents saw, before who they are: in view without scrolling.
           ShotGalleryView(model: model, topic: t.id, size: .page)
           if agents.isEmpty {
-            section("Lancer un agent") {
-              StartRow(symbol: "bubble.left", title: "Agent libre", detail: "Pose ta question : il ne fait rien avant ton message.",
-                       key: "⇧⌘N", primary: false) { model.start("chat") }
-              StartRow(symbol: "magnifyingglass", title: "Analyser", detail: "Lecture seule : il lit le ticket et le code, puis propose un plan.",
-                       key: "⇧⌘A", primary: false) { model.start("analyse") }
-              StartRow(symbol: "hammer", title: "Corriger", detail: "Branche, fix, test et PR, avec ton accord à chaque écriture.",
-                       key: "⇧⌘F", primary: true) { model.start("fix") }
+            section(tr("Lancer un agent")) {
+              StartRow(symbol: "bubble.left", title: tr("Discussion"), detail: tr("Pose ta question : il ne fait rien avant ton message."),
+                       key: "⇧⌘N", primary: false, anchor: "Agent libre") { model.start("chat") }
+              StartRow(symbol: "magnifyingglass", title: tr("Analyser"), detail: tr("Lecture seule : il lit le ticket et le code, puis propose un plan."),
+                       key: "⇧⌘A", primary: false, anchor: "Analyser") { model.start("analyse") }
+              StartRow(symbol: "hammer", title: tr("Corriger"), detail: tr("Branche, fix, test et PR, avec ton accord à chaque écriture."),
+                       key: "⇧⌘F", primary: true, anchor: "Corriger") { model.start("fix") }
             }
           } else {
             // The ticket's one list of agents: the live ones, then the ended ones folded in a line. Starting another
             // is a line under it.
             VStack(alignment: .leading, spacing: 4) {
-              Text("Agents").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted).padding(.leading, 8).padding(.bottom, 4)
+              Text(tr("Agents")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted).padding(.leading, 8).padding(.bottom, 4)
               ForEach(live) { a in agentRow(a) }
               if !ended.isEmpty {
                 if showEnded { ForEach(ended) { a in agentRow(a) } }
@@ -163,7 +159,7 @@ struct NoAgent: View {
                   HStack(spacing: 10) {
                     Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Ink.faint)
                       .rotationEffect(.degrees(showEnded ? 90 : 0)).frame(width: 7)
-                    Text(showEnded ? "Masquer les agents terminés" : "\(ended.count) \(ended.count == 1 ? "agent terminé" : "agents terminés")")
+                    Text(showEnded ? tr("Masquer les agents terminés") : ended.count == 1 ? tr("1 agent terminé") : tr("%d agents terminés", ended.count))
                       .font(.system(size: 12.5)).foregroundStyle(Ink.muted)
                     Spacer()
                   }
@@ -172,10 +168,10 @@ struct NoAgent: View {
                 .buttonStyle(HoverRow())
               }
               HStack(spacing: 6) {
-                Text("Lancer").font(.system(size: 12)).foregroundStyle(Ink.faint).padding(.trailing, 2)
-                GhostButton(title: "Agent libre", key: "⇧⌘N") { model.start("chat") }
-                GhostButton(title: "Analyser", key: "⇧⌘A") { model.start("analyse") }
-                GhostButton(title: "Corriger", key: "⇧⌘F") { model.start("fix") }
+                Text(tr("Lancer")).font(.system(size: 12)).foregroundStyle(Ink.faint).padding(.trailing, 2)
+                GhostButton(title: tr("Discussion"), key: "⇧⌘N") { model.start("chat") }
+                GhostButton(title: tr("Analyser"), key: "⇧⌘A") { model.start("analyse") }
+                GhostButton(title: tr("Corriger"), key: "⇧⌘F") { model.start("fix") }
               }
               .padding(.leading, 8).padding(.top, 10)
             }
@@ -184,7 +180,7 @@ struct NoAgent: View {
           let history = Activity.of(t, agents: false)
           if !history.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-              Text("Historique").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+              Text(tr("Historique")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
               VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(history.enumerated()), id: \.element.id) { i, a in
                   ActivityRow(item: a, last: i == history.count - 1) { if let ag = a.agent { model.next(.goAgent(ag.id)) } }
@@ -193,7 +189,7 @@ struct NoAgent: View {
             }
           }
         } else {
-          Text("Choisis un ticket à gauche").foregroundStyle(Ink.muted)
+          Text(tr("Choisis un ticket à gauche")).foregroundStyle(Ink.muted)
         }
       }
       .frame(maxWidth: 600, alignment: .leading)
@@ -254,6 +250,7 @@ struct StartRow: View {
   var detail: String
   var key: String
   var primary: Bool
+  var anchor: String? = nil // the demo's id for the row, stable across languages (the title by default)
   var action: () -> Void
   var body: some View {
     Button(action: action) {
@@ -273,7 +270,7 @@ struct StartRow: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(HoverRow())
-    .demoAnchor("start-\(title)")
+    .demoAnchor("start-\(anchor ?? title)")
   }
 }
 
@@ -358,7 +355,7 @@ struct TranscriptView: View {
         VStack(alignment: .leading, spacing: 14) {
           if all.count > items.count {
             Button { shown += 80 } label: {
-              Text(verbatim: "Voir les \(all.count - items.count) messages précédents").font(.system(size: 12, weight: .medium))
+              Text(tr("Voir les %d messages précédents", all.count - items.count)).font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Ink.blueLight).frame(maxWidth: .infinity).frame(height: 30)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.fill))
             }
@@ -479,7 +476,7 @@ struct LastSaid: View {
     Button(action: go) {
       HStack(spacing: 8) {
         Image(systemName: "arrow.up").font(.system(size: 10, weight: .semibold)).foregroundStyle(Ink.faint)
-        Text(verbatim: "Toi").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
+        Text(tr("Toi")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
         Text(verbatim: text.replacingOccurrences(of: "\n", with: " ")).font(.system(size: 12.5)).foregroundStyle(Ink.text)
           .lineLimit(1).truncationMode(.tail)
         Spacer(minLength: 0)
@@ -490,7 +487,7 @@ struct LastSaid: View {
     }
     .buttonStyle(.plain)
     .onHover { hover = $0 }
-    .help("Revenir à ton dernier message")
+    .help(tr("Revenir à ton dernier message"))
     .frame(maxWidth: IDEModel.measure).padding(.horizontal, 24).padding(.top, 8).padding(.bottom, 2)
     .frame(maxWidth: .infinity)
   }
@@ -532,28 +529,28 @@ struct ItemView: View, Equatable {
       // Waiting, it is in the dock; answered, one line here.
       if let resolved {
         let why = model.transcripts[agentId]?.reasons[request]
-        DecisionTrace(kind: .permission, headline: Transcript.requestHeadline(tool, input), verdict: resolved ? "Autorisé" : "Refusé",
-                      yes: resolved, help: why.map { "Demandé à toi : \($0)" } ?? "", opens: RequestDetail.needed(tool, input)) {
+        DecisionTrace(kind: .permission, headline: Transcript.requestHeadline(tool, input), verdict: resolved ? tr("Autorisé") : tr("Refusé"),
+                      yes: resolved, help: why.map { tr("Demandé à toi : %@", $0) } ?? "", opens: RequestDetail.needed(tool, input)) {
           RequestDetail(tool: tool, input: input)
         }
       }
     case .question(_, _, let questions, _, let resolved):
       if let resolved {
-        DecisionTrace(kind: .question, headline: questions.first?.question ?? "Question", verdict: resolved ? "Répondu" : "Dans le chat", yes: resolved) { EmptyView() }
+        DecisionTrace(kind: .question, headline: questions.first?.question ?? tr("Question"), verdict: resolved ? tr("Répondu") : tr("Dans le chat"), yes: resolved) { EmptyView() }
       }
     case .result(_, let ok, _, let seconds) where assistant:
       // The assistant's turns end quietly, under the answer: a signature, not a rule across the page.
       HStack(spacing: 5) {
-        Text(ok ? "Tour terminé" : "Tour interrompu").foregroundStyle(ok ? Ink.faint : Ink.red)
-        if let seconds { Text(verbatim: "· \(Int(seconds.rounded())) s") }
+        Text(ok ? tr("Tour terminé") : tr("Tour interrompu")).foregroundStyle(ok ? Ink.faint : Ink.red)
+        if let seconds { Text(tr("· %d s", Int(seconds.rounded()))) }
       }
       .font(.system(size: 11)).foregroundStyle(Ink.faint)
     case .result(_, let ok, let turns, let seconds):
       HStack(spacing: 6) {
         Rectangle().fill(Ink.line).frame(height: 1)
-        Text(ok ? "Tour terminé" : "Tour interrompu").foregroundStyle(ok ? Ink.faint : Ink.red)
-        if let turns { Text(verbatim: "· \(turns) \(turns == 1 ? "étape" : "étapes")").foregroundStyle(Ink.faint) }
-        if let seconds { Text(verbatim: "· \(Int(seconds.rounded())) s").foregroundStyle(Ink.faint) }
+        Text(ok ? tr("Tour terminé") : tr("Tour interrompu")).foregroundStyle(ok ? Ink.faint : Ink.red)
+        if let turns { Text(turns == 1 ? tr("· 1 étape") : tr("· %d étapes", turns)).foregroundStyle(Ink.faint) }
+        if let seconds { Text(tr("· %d s", Int(seconds.rounded()))).foregroundStyle(Ink.faint) }
         Rectangle().fill(Ink.line).frame(height: 1)
       }
       .font(.system(size: 11))
@@ -582,7 +579,7 @@ struct ItemView: View, Equatable {
     case .proposal(_, _, let reason, let actions, let applied):
       if let applied {
         DecisionTrace(kind: .card(ProposedAction.kind(actions)), headline: ProposedAction.headline(actions, title: model.topicTitle) ?? reason,
-                      verdict: applied ? "Appliqué" : "Ignoré", yes: applied, help: reason) { EmptyView() }
+                      verdict: applied ? tr("Appliqué") : tr("Ignoré"), yes: applied, help: reason) { EmptyView() }
       }
     }
   }
@@ -618,9 +615,9 @@ struct Screenshots: View {
               .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Ink.line))
           }
           .buttonStyle(.plain)
-          .help("Voir en grand")
+          .help(tr("Voir en grand"))
         } else {
-          Text(verbatim: "Capture introuvable : \((path as NSString).lastPathComponent)").font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+          Text(tr("Capture introuvable : %@", (path as NSString).lastPathComponent)).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
         }
       }
     }
@@ -723,7 +720,7 @@ struct CardHead<Mark: View>: View {
 struct AgentLink: View {
   var text: String
   var go: () -> Void
-  init?(_ model: IDEModel, _ agentId: Int, verb: String = "Proposé par") {
+  init?(_ model: IDEModel, _ agentId: Int, verb: String = tr("Proposé par")) {
     guard let a = model.agent(agentId) else { return nil }
     text = "\(verb) \(model.title(a))"
     go = { model.reveal(a) }
@@ -734,7 +731,7 @@ struct AgentLink: View {
     }
     .buttonStyle(.plain)
     .pointerStyle(.link)
-    .help("Aller à son onglet")
+    .help(tr("Aller à son onglet"))
   }
 }
 
@@ -765,7 +762,7 @@ struct PermissionCard: View {
       CardHead(label: WaitLook.label(.permission), color: WaitLook.color(.permission), by: by) { WaitLook.mark(.permission, size: 18) }
       CardTitle(text: Transcript.requestHeadline(tool, input)).padding(.top, 9)
       if let why {
-        Text(verbatim: "Demandé à toi : \(why)").font(.system(size: 12.5)).foregroundStyle(Ink.muted).padding(.top, 4)
+        Text(tr("Demandé à toi : %@", why)).font(.system(size: 12.5)).foregroundStyle(Ink.muted).padding(.top, 4)
       }
       if RequestDetail.needed(tool, input) {
         RequestDetail(tool: tool, input: input)
@@ -775,12 +772,12 @@ struct PermissionCard: View {
           .padding(.top, 10)
       }
       HStack(spacing: 8) {
-        ActionButton(title: "Autoriser", key: "⌘↵", primary: true, action: allow)
-        ActionButton(title: "Refuser", key: "⇧⌘⌫", primary: false, action: refuse)
-          .help("L’agent est arrêté sur cette demande ; écris-lui pourquoi dans le chat")
+        ActionButton(title: Self.verb(tool), key: "⌘↵", primary: true, action: allow)
+        ActionButton(title: tr("Refuser"), key: "⇧⌘⌫", primary: false, action: refuse)
+          .help(tr("L’agent est arrêté sur cette demande ; écris-lui pourquoi dans le chat"))
         if let learn {
-          ActionButton(title: "Toujours autoriser", primary: false, action: always)
-            .help("Retenu : « \(learn) » passera sans te le demander. Tu l’oublies dans Réglages (⌘,).")
+          ActionButton(title: tr("Toujours autoriser"), primary: false, action: always)
+            .help(tr("Retenu : « %@ » passera sans te le demander. Tu l’oublies dans Réglages (⌘,).", learn))
         }
         Spacer()
       }
@@ -788,13 +785,24 @@ struct PermissionCard: View {
     }
   }
 
+  // Its yes, a verb and its object as on every card: « Autoriser la commande », « Approuver le plan ».
+  static func verb(_ tool: String) -> String {
+    switch tool {
+    case "Bash": return tr("Autoriser la commande")
+    case "Edit", "MultiEdit", "Write", "NotebookEdit": return tr("Autoriser la modification")
+    case "ExitPlanMode": return tr("Approuver le plan")
+    case "WebFetch", "WebSearch": return tr("Autoriser l’accès web")
+    default: return tr("Autoriser l’outil")
+    }
+  }
+
   static func title(_ tool: String) -> String {
     switch tool {
-    case "Bash": return "L’agent veut lancer une commande"
-    case "Edit", "MultiEdit", "Write", "NotebookEdit": return "L’agent veut modifier un fichier"
-    case "ExitPlanMode": return "L’agent propose son plan : l’approuver le laisse sortir de la lecture seule"
-    case "WebFetch", "WebSearch": return "L’agent veut aller sur le web"
-    default: return tool.hasPrefix("mcp__") ? "L’agent veut utiliser \(tool.split(separator: "__").dropFirst().joined(separator: " · "))" : "L’agent veut utiliser \(tool)"
+    case "Bash": return tr("L’agent veut lancer une commande")
+    case "Edit", "MultiEdit", "Write", "NotebookEdit": return tr("L’agent veut modifier un fichier")
+    case "ExitPlanMode": return tr("L’agent propose son plan : l’approuver le laisse sortir de la lecture seule")
+    case "WebFetch", "WebSearch": return tr("L’agent veut aller sur le web")
+    default: return tr("L’agent veut utiliser %@", tool.hasPrefix("mcp__") ? tool.split(separator: "__").dropFirst().joined(separator: " · ") : tool)
     }
   }
 }
@@ -826,7 +834,7 @@ struct RequestDetail: View {
       VStack(alignment: .leading, spacing: 8) {
         Text(Colorize.code(shown, language: change.language)).font(.mono(11.5)).textSelection(.enabled)
         if lines.count > 44 {
-          Button(full ? "Réduire" : "Voir les \(lines.count - 40) lignes suivantes") { full.toggle() }
+          Button(full ? tr("Réduire") : tr("Voir les %d lignes suivantes", lines.count - 40)) { full.toggle() }
             .buttonStyle(.plain).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.blueLight)
         }
       }
@@ -863,14 +871,14 @@ struct RequestDetail: View {
   }
 
   static func arguments(_ input: JSONValue) -> String {
-    guard case .object(let o) = input, !o.isEmpty else { return "sans argument" }
+    guard case .object(let o) = input, !o.isEmpty else { return tr("sans argument") }
     return o.keys.sorted().map { k -> String in
       let v = o[k]!
       let text: String
       switch v {
       case .string(let s): text = s
       case .number(let n): text = n == n.rounded() ? String(Int(n)) : String(n)
-      case .bool(let b): text = b ? "oui" : "non"
+      case .bool(let b): text = b ? tr("oui") : tr("non")
       default:
         let data = try? JSONSerialization.data(withJSONObject: v.any, options: [.fragmentsAllowed, .sortedKeys])
         text = data.map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -894,7 +902,7 @@ struct QuestionCard: View {
     let ready = model.answers(request, questions).count == questions.count
     Card(accent: Ink.faint, spacing: 0) {
       ForEach(Array(questions.enumerated()), id: \.offset) { qi, q in
-        CardHead(label: q.header.isEmpty ? WaitLook.label(.question) : "Question · \(q.header)", color: WaitLook.color(.question)) {
+        CardHead(label: q.header.isEmpty ? WaitLook.label(.question) : tr("Question · %@", q.header), color: WaitLook.color(.question)) {
           WaitLook.mark(.question, size: 18)
         }
         .padding(.top, qi == 0 ? 0 : 14)
@@ -924,9 +932,9 @@ struct QuestionCard: View {
         }
       }
       HStack(spacing: 8) {
-        ActionButton(title: "Répondre", key: "⌘↵", primary: true, tint: Ink.blue, action: send)
+        ActionButton(title: tr("Répondre"), key: "⌘↵", primary: true, tint: Ink.blue, action: send)
           .disabled(!ready).opacity(ready ? 1 : 0.5)
-        ActionButton(title: "Répondre dans le chat", key: "⇧⌘⌫", primary: false, action: skip)
+        ActionButton(title: tr("Répondre dans le chat"), key: "⇧⌘⌫", primary: false, action: skip)
         Spacer()
       }
       .padding(.top, 12)
@@ -948,15 +956,15 @@ struct Composer: View {
       if preparing {
         HStack(spacing: 7) {
           ProgressView().controlSize(.mini)
-          Text("Prépare l’espace de travail du ticket… écris déjà, tu enverras dès qu’il est prêt")
+          Text(tr("Prépare l’espace de travail du ticket… écris déjà, tu enverras dès qu’il est prêt"))
         }
         .font(.system(size: 11.5)).foregroundStyle(Ink.muted)
       }
       ZStack(alignment: .topLeading) {
         if draft.wrappedValue.isEmpty {
           let kind = model.agent(agentId)?.kind
-          let who = kind == "pilot" ? "au pilote" : kind == "assistant" ? "à l’assistant : ta journée, un ticket, un rangement" : "à l’agent"
-          Text(working ? "Écris \(who)… il le lira après son tour en cours" : "Écris \(who)…")
+          let who = kind == "pilot" ? tr("au pilote") : kind == "assistant" ? tr("à l’assistant : ta journée, un ticket, un rangement") : tr("à l’agent")
+          Text(working ? tr("Écris %@… il le lira après son tour en cours", who) : tr("Écris %@…", who))
             .font(.system(size: 13.5)).foregroundStyle(Ink.faint).allowsHitTesting(false)
         }
         ComposerText(text: draft, height: $height, focused: $focused, focusToken: model.focusComposer,
@@ -970,9 +978,9 @@ struct Composer: View {
       // The keys, only while it is focused and empty: the hint when it helps, out of the way once writing.
       if focused && draft.wrappedValue.isEmpty {
         HStack(spacing: 6) {
-          Kbd("↵"); Text("envoyer")
-          Kbd("⇧↵"); Text("ligne")
-          Kbd("esc"); Text("liste")
+          Kbd("↵"); Text(tr("envoyer"))
+          Kbd("⇧↵"); Text(tr("ligne"))
+          Kbd("esc"); Text(tr("liste"))
         }
         .font(.system(size: 11)).foregroundStyle(Ink.faint)
       }
@@ -1134,12 +1142,12 @@ struct Inspector: View {
           if let shown = model.shownTab {
             let open = agents.filter { $0.status != "ended" && $0.id != shown }.flatMap { a in model.waiting(a.id).map { (a, $0) } }
             if !open.isEmpty {
-              SideSection("À décider", count: open.count) {
+              SideSection(tr("À décider"), count: open.count) {
                 ForEach(Array(open.enumerated()), id: \.element.1.id) { n, pair in
                   WaitRow(kind: pair.1.kind, headline: pair.1.headline, divider: n > 0, lines: 2) {
                     model.openProposal(agent: pair.0.id, id: pair.1.id, expand: false)
                   }
-                  .help("Proposé par " + model.title(pair.0))
+                  .help(tr("Proposé par %@", model.title(pair.0)))
                   .padding(.horizontal, -12)
                 }
               }
@@ -1147,7 +1155,7 @@ struct Inspector: View {
           }
           // Its PRs on every tab; none yet while an agent codes: why, in its branch's terms, where the user looks for it.
           if !t.prs.isEmpty || agents.contains(where: { $0.kind == "fix" }) || model.branches[t.id]?.name != nil {
-            SideSection("Pull requests") {
+            SideSection(tr("Pull requests")) {
               ForEach(t.prs, id: \.url) { pr in
                 PRRow(pr: pr) { if let u = URL(string: pr.url) { NSWorkspace.shared.open(u) } }.padding(.horizontal, -8)
                   .demoAnchor("side-pr-\(pr.number)")
@@ -1167,10 +1175,10 @@ struct Inspector: View {
             }
           }.suffix(3)
           if !decided.isEmpty {
-            SideSection("Décidé") {
+            SideSection(tr("Décidé")) {
               ForEach(Array(decided), id: \.1) { d in
                 DecisionTrace(kind: .card(ProposedAction.kind(d.3)), headline: ProposedAction.headline(d.3, title: model.topicTitle) ?? d.2,
-                              verdict: d.4 ? "Appliqué" : "Ignoré", yes: d.4, help: d.2 + " · " + model.title(d.0), lines: 2) { EmptyView() }
+                              verdict: d.4 ? tr("Appliqué") : tr("Ignoré"), yes: d.4, help: d.2 + " · " + model.title(d.0), lines: 2) { EmptyView() }
               }
             }
           }
@@ -1224,37 +1232,37 @@ struct Properties: View {
     let acts = model.topicActions
     let status = acts.filter { if case .status(let s) = $0.op { return s != "seen" }; return false }
     let remind = acts.filter { $0.op == .remind || $0.op == .unremind }
-    SideSection("Propriétés") {
-      PropertyRow(label: "Statut", actions: status, perform: model.perform) {
+    SideSection(tr("Propriétés")) {
+      PropertyRow(label: tr("Statut"), actions: status, perform: model.perform) {
         Text(Self.state(t)).foregroundStyle(Ink.text)
       }
       if t.reminder != nil || !remind.isEmpty {
-        PropertyRow(label: "Rappel", actions: remind, perform: model.perform) {
+        PropertyRow(label: tr("Rappel"), actions: remind, perform: model.perform) {
           if let r = t.reminder {
             Text(r.when().prefix(1).uppercased() + r.when().dropFirst() + (r.text.isEmpty ? "" : " · " + r.text))
               .foregroundStyle(r.firedAt == nil ? Ink.calendar : Ink.muted).lineLimit(2).fixedSize(horizontal: false, vertical: true)
           } else {
-            Text("Aucun").foregroundStyle(Ink.faint)
+            Text(tr("Aucun")).foregroundStyle(Ink.faint)
           }
         }
       }
       PropertyRow(label: "Notion", actions: acts.filter { $0.op == .notion }, perform: model.perform) {
         HStack(spacing: 5) {
           if !t.notionStatus.isEmpty { Circle().fill(Ink.status(t.notionStatus)).frame(width: 6, height: 6) }
-          Text(t.notionStatus.isEmpty ? "Ouvrir" : t.notionStatus).foregroundStyle(Ink.text).lineLimit(1)
+          Text(t.notionStatus.isEmpty ? tr("Ouvrir") : t.notionStatus).foregroundStyle(Ink.text).lineLimit(1)
           Icon(.arrowUpRight, size: 12, line: 1.5).foregroundStyle(Ink.faint)
         }
       }
       if let by = t.by, !by.isEmpty {
-        PropertyRow(label: "Par") {
-          Text(by.joined(separator: ", ")).foregroundStyle(Ink.text).lineLimit(1).help("Sur le ticket : \((t.people ?? by).joined(separator: ", "))")
+        PropertyRow(label: tr("Par")) {
+          Text(by.joined(separator: ", ")).foregroundStyle(Ink.text).lineLimit(1).help(tr("Sur le ticket : %@", (t.people ?? by).joined(separator: ", ")))
         }
       }
       if let parent = t.parent {
-        PropertyRow(label: "Parent") { Text(parent).foregroundStyle(Ink.text).lineLimit(1).help(parent) }
+        PropertyRow(label: tr("Parent")) { Text(parent).foregroundStyle(Ink.text).lineLimit(1).help(parent) }
       }
       if let cwd {
-        PropertyRow(label: "Dossier", tap: { model.reveal(cwd) }) {
+        PropertyRow(label: tr("Dossier"), tap: { model.reveal(cwd) }) {
           Text((cwd as NSString).lastPathComponent).font(.mono(12)).foregroundStyle(Ink.text).lineLimit(1).truncationMode(.middle)
             .help((cwd as NSString).abbreviatingWithTildeInPath)
         }
@@ -1265,11 +1273,11 @@ struct Properties: View {
   // The ticket's state in the inbox, in the words of its actions.
   static func state(_ t: Topic) -> String {
     switch t.state {
-    case "doing": return "En cours"
-    case "done": return "Terminé"
-    case "ignored": return "Ignoré"
-    case "new": return "Nouveau"
-    default: return "À faire"
+    case "doing": return tr("En cours")
+    case "done": return tr("Terminé")
+    case "ignored": return tr("Ignoré")
+    case "new": return tr("Nouveau")
+    default: return tr("À faire")
     }
   }
 }
@@ -1351,7 +1359,7 @@ struct SuggestionList: View {
   var body: some View {
     let items = model.suggestions
     VStack(alignment: .leading, spacing: 1) {
-      Text(model.presetsOpen ? "Combinaisons" : "Filtres").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
+      Text(model.presetsOpen ? tr("Combinaisons") : tr("Filtres")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
         .padding(.horizontal, 8).padding(.vertical, 4)
       ForEach(Array(items.enumerated()), id: \.element.id) { i, s in
         Button { model.accept(s) } label: {
@@ -1368,7 +1376,7 @@ struct SuggestionList: View {
         .onHover { if $0 { model.suggestIndex = i } }
       }
       HStack(spacing: 6) {
-        Kbd("⇥"); Text("compléter"); Kbd("↑↓"); Text("choisir"); Kbd("esc"); Text("fermer")
+        Kbd("⇥"); Text(tr("compléter")); Kbd("↑↓"); Text(tr("choisir")); Kbd("esc"); Text(tr("fermer"))
       }
       .font(.system(size: 11)).foregroundStyle(Ink.faint).padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
     }
@@ -1482,7 +1490,7 @@ struct ActivityLine: View {
         HStack(spacing: 7) {
           Text(Self.frames[tick % Self.frames.count]).font(.mono(13, .semibold)).foregroundStyle(Ink.cyan).frame(width: 14)
           Text(Self.label(activity)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text)
-          Text(verbatim: "(\(Self.elapsed(context.date.timeIntervalSince(start))) · ↓ \(Self.tokens(activity.tokens)) tokens)")
+          Text(tr("(%@ · ↓ %@ tokens)", Self.elapsed(context.date.timeIntervalSince(start)), Self.tokens(activity.tokens)))
             .font(.mono(11.5)).foregroundStyle(Ink.faint)
         }
         ForEach(activity.subagents, id: \.id) { s in
@@ -1502,17 +1510,17 @@ struct ActivityLine: View {
 
   static func label(_ a: AgentActivity) -> String {
     switch a.state {
-    case "writing": return "Écrit…"
+    case "writing": return tr("Écrit…")
     case "tool":
       switch a.tool ?? "" {
-      case "Task", "Agent": return a.subagents.count > 1 ? "Lance \(a.subagents.count) sous-agents…" : "Lance un sous-agent…"
-      case "Bash": return "Exécute une commande…"
-      case "Edit", "MultiEdit", "Write", "NotebookEdit": return "Modifie le code…"
-      case "Read", "Grep", "Glob": return "Lit le code…"
-      case "WebFetch", "WebSearch": return "Cherche sur le web…"
-      default: return "Utilise \(a.tool ?? "un outil")…"
+      case "Task", "Agent": return a.subagents.count > 1 ? tr("Lance %d sous-agents…", a.subagents.count) : tr("Lance un sous-agent…")
+      case "Bash": return tr("Exécute une commande…")
+      case "Edit", "MultiEdit", "Write", "NotebookEdit": return tr("Modifie le code…")
+      case "Read", "Grep", "Glob": return tr("Lit le code…")
+      case "WebFetch", "WebSearch": return tr("Cherche sur le web…")
+      default: return a.tool.map { tr("Utilise %@…", $0) } ?? tr("Utilise un outil…")
       }
-    default: return "Réfléchit…"
+    default: return tr("Réfléchit…")
     }
   }
 
@@ -1522,7 +1530,7 @@ struct ActivityLine: View {
   }
 
   static func tokens(_ n: Int) -> String {
-    n < 1000 ? "\(n)" : String(format: "%.1fk", Double(n) / 1000).replacingOccurrences(of: ".", with: ",")
+    n < 1000 ? "\(n)" : (Double(n) / 1000).formatted(.number.precision(.fractionLength(1)).locale(L10n.locale)) + "k"
   }
 }
 
@@ -1540,9 +1548,9 @@ struct UsageGauge: View {
         Capsule().fill(color).frame(width: 34 * CGFloat(min(100, window.percent)) / 100)
       }
       .frame(width: 34, height: 4)
-      Text(verbatim: "\(window.percent) %").font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(color == Ink.muted ? Ink.text : color)
+      Text(tr("%d %%", window.percent)).font(.system(size: 12, weight: .medium).monospacedDigit()).foregroundStyle(color == Ink.muted ? Ink.text : color)
     }
-    .help(window.resetsAt.flatMap { Clock.parse($0) }.map { "Usage du forfait Claude · remis à zéro " + $0.formatted(.dateTime.weekday(.wide).day().month().hour().minute()) } ?? "Usage du forfait Claude")
+    .help(window.resetsAt.flatMap { Clock.parse($0) }.map { tr("Usage du forfait Claude · remis à zéro %@", $0.formatted(.dateTime.weekday(.wide).day().month().hour().minute().locale(L10n.locale))) } ?? tr("Usage du forfait Claude"))
     .padding(.trailing, 6)
   }
 }
@@ -1567,11 +1575,11 @@ struct TicketMeta: View {
       }
       if let tag = topic.tag { Text(tag).foregroundStyle(Ink.muted) }
       if let parent = topic.parent {
-        Text(verbatim: "↳ \(parent)").foregroundStyle(Ink.muted).help("Ticket parent : \(parent)")
+        Text(verbatim: "↳ \(parent)").foregroundStyle(Ink.muted).help(tr("Ticket parent : %@", parent))
       }
       if let by = topic.by, !by.isEmpty {
-        Text(verbatim: "par \(by.joined(separator: ", "))").foregroundStyle(Ink.muted)
-          .help("Sur le ticket : \((topic.people ?? by).joined(separator: ", "))")
+        Text(tr("par %@", by.joined(separator: ", "))).foregroundStyle(Ink.muted)
+          .help(tr("Sur le ticket : %@", (topic.people ?? by).joined(separator: ", ")))
       }
       if !bare { link("Notion") { model.openNotion() } }
       if !bare, let cwd { link((cwd as NSString).lastPathComponent, symbol: "folder") { model.reveal(cwd) }.help((cwd as NSString).abbreviatingWithTildeInPath) }
@@ -1643,12 +1651,12 @@ struct ToolGroup: View {
         HStack(spacing: 8) {
           Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.faint)
             .rotationEffect(.degrees(open ? 90 : 0))
-          Text(verbatim: "\(tools.count) outils").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(tr("%d outils", tools.count)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.bright)
           Text(list).font(.mono(12)).foregroundStyle(Ink.muted).lineLimit(1)
           Spacer(minLength: 8)
           if states.contains(.running) { ProgressView().controlSize(.mini) }
           if failed > 0 {
-            Text(verbatim: "\(failed) en échec").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.red)
+            Text(tr("%d en échec", failed)).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Ink.red)
           }
         }
         .padding(.horizontal, 10).frame(height: 28)
@@ -1692,7 +1700,7 @@ struct BashRow: View {
           .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         switch state {
         case .running: ProgressView().controlSize(.mini)
-        case .failed: Text("échec").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.red)
+        case .failed: Text(tr("échec")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.red)
         case .ok: EmptyView()
         }
       }
@@ -1707,7 +1715,7 @@ struct BashRow: View {
               .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
             if lines.count > Self.head {
               Button { full.toggle() } label: {
-                Text(full ? "Réduire" : "… +\(lines.count - Self.head) lignes").font(.mono(11.5)).foregroundStyle(Ink.faint)
+                Text(full ? tr("Réduire") : tr("… +%d lignes", lines.count - Self.head)).font(.mono(11.5)).foregroundStyle(Ink.faint)
               }
               .buttonStyle(.plain)
             }
@@ -1742,7 +1750,7 @@ struct PilotPane: View {
         HStack(spacing: 7) {
           let drafter = model.agent(pilotId)?.kind == "tickets"
           if drafter { Image(systemName: "square.and.pencil").font(.system(size: 11.5)).foregroundStyle(Ink.blue) } else { PilotIcon(size: 11.5) }
-          Text(verbatim: drafter ? (model.agent(pilotId).map { model.title($0) } ?? "") : "Pilote · \(model.agent(pilotId).map { model.title($0) } ?? "")").font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Ink.bright).lineLimit(1)
+          Text(verbatim: drafter ? (model.agent(pilotId).map { model.title($0) } ?? "") : tr("Pilote · %@", model.agent(pilotId).map { model.title($0) } ?? "")).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Ink.bright).lineLimit(1)
         }
         .padding(.horizontal, 12).frame(height: 28)
         .background(alignment: .top) {
@@ -1848,15 +1856,15 @@ struct DecisionStack: View {
     let isFront = { (p: (agent: Int, item: Waiting)) in p.agent == front?.agent && p.item.id == front?.item.id }
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
-        Text("À décider").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+        Text(tr("À décider")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
         Text(verbatim: "\(list.count)").font(.system(size: 11.5, weight: .semibold)).monospacedDigit().foregroundStyle(Ink.faint)
         Spacer()
         if list.count > 1, let i = list.firstIndex(where: isFront) {
-          Text(verbatim: "\(i + 1) sur \(list.count)").font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Ink.muted)
-          Kbd("⌘↑↓").help("L’élément précédent ou suivant devant (le composer vide)")
+          Text(tr("%d sur %d", i + 1, list.count)).font(.system(size: 11.5)).monospacedDigit().foregroundStyle(Ink.muted)
+          Kbd("⌘↑↓").help(tr("L’élément précédent ou suivant devant (le composer vide)"))
           Text("·").foregroundStyle(Ink.faint)
         }
-        Text("Rien ne change avant ton choix").font(.system(size: 11.5)).foregroundStyle(Ink.faint)
+        Text(tr("Rien ne change avant ton choix")).font(.system(size: 11.5)).foregroundStyle(Ink.faint)
       }
       .padding(.horizontal, 2).padding(.bottom, 8)
       ForEach(Array(list.enumerated()), id: \.element.item.id) { n, p in
@@ -1864,7 +1872,7 @@ struct DecisionStack: View {
           FrontItem(model: model, agentId: p.agent, item: p.item).padding(.vertical, 4)
         } else {
           WaitRow(kind: p.item.kind, headline: p.item.headline, divider: n > 0 && !isFront(list[n - 1])) { bring(p.agent, p.item) }
-            .help(model.agent(p.agent).map { "Proposé par " + model.title($0) } ?? "")
+            .help(model.agent(p.agent).map { tr("Proposé par %@", model.title($0)) } ?? "")
         }
       }
     }
@@ -1882,7 +1890,7 @@ struct FrontItem: View {
       PermissionCard(tool: tool, input: input, why: model.transcripts[agentId]?.reasons[r], learn: model.transcripts[agentId]?.learns[r],
                      allow: { model.accept(agentId, item) }, refuse: { model.decline(agentId, item) },
                      always: { model.answer(agentId, r, allow: true, remember: true) },
-                     by: model.shownTab == agentId ? nil : AgentLink(model, agentId, verb: "Demandé par"))
+                     by: model.shownTab == agentId ? nil : AgentLink(model, agentId, verb: tr("Demandé par")))
     case .question(let r, let questions, _):
       QuestionCard(model: model, request: r, questions: questions, send: { model.accept(agentId, item) }, skip: { model.decline(agentId, item) })
     case .card(let reason, let actions):
@@ -1942,15 +1950,15 @@ struct FrontCard: View {
         }
         .demoAnchor("apply")
         .demoAnchor("apply-\(op)")
-        .help(op == "autonomy" ? "Pour cet agent seulement, tant qu’il tourne" : "")
+        .help(op == "autonomy" ? tr("Pour cet agent seulement, tant qu’il tourne") : "")
         if op == "autonomy" {
-          ActionButton(title: "Toujours autoriser", primary: false) { model.applyProposal(agentId, id, actions, always: true) }
-            .help("Retenu pour tous tes agents sur \(actions[0].host). Tu le retires dans Réglages (⌘,).")
+          ActionButton(title: tr("Toujours autoriser"), primary: false) { model.applyProposal(agentId, id, actions, always: true) }
+            .help(tr("Retenu pour tous tes agents sur %@. Tu le retires dans Réglages (⌘,).", actions[0].host))
         }
-        ActionButton(title: "Ignorer", key: "⇧⌘⌫", primary: false) { model.ignoreProposal(agentId, id) }
+        ActionButton(title: tr("Ignorer"), key: "⇧⌘⌫", primary: false) { model.ignoreProposal(agentId, id) }
           .demoAnchor("ignore-\(op)")
         if long {
-          ActionButton(title: full ? "Réduire" : ReadMore.label, key: full ? "Esc" : nil, primary: false) {
+          ActionButton(title: full ? tr("Réduire") : ReadMore.label, key: full ? "Esc" : nil, primary: false) {
             withAnimation(.easeOut(duration: 0.15)) { model.expandedCard = full ? nil : id }
           }
         }
@@ -1966,27 +1974,27 @@ struct FrontCard: View {
     let ticket = "#\(a.topicId)" + (t.isEmpty ? "" : " " + t)
     switch a.op {
     case "remind":
-      let w = a.when == "prod" ? "Quand c’est en prod" : Reminder(kind: "date", dueAt: a.when).when()
+      let w = a.when == "prod" ? tr("Quand c’est en prod") : Reminder(kind: "date", dueAt: a.when).when()
       return w.prefix(1).uppercased() + w.dropFirst() + " · " + ticket
-    case "remember": return ProposedAction.scopeLabel(a.when) + " · tu l’oublies dans Réglages (⌘,)"
-    case "build": return "Un agent dédié change l’outillage (Crew compris) sur sa propre branche · ce ticket n’en dépend pas"
-    case "verify": return "Ton agent le joue dans son navigateur de test · " + ticket
-    case "next": return "Ton agent reprend avec cette suite · " + ticket
+    case "remember": return tr("%@ · tu l’oublies dans Réglages (⌘,)", ProposedAction.scopeLabel(a.when))
+    case "build": return tr("Un agent dédié change l’outillage (Crew compris) sur sa propre branche · ce ticket n’en dépend pas")
+    case "verify": return tr("Ton agent le joue dans son navigateur de test · %@", ticket)
+    case "next": return tr("Ton agent reprend avec cette suite · %@", ticket)
     case "notion_status": // where it is now in Notion, from the inbox's last read
       let now = model.topics.first { $0.id == a.topicId }?.notionStatus ?? ""
-      return "Statut Notion" + (now.isEmpty ? "" : ", aujourd’hui « \(now) »") + " · " + ticket
-    case "login": return "Tu te connectes toi-même, dans une fenêtre Chrome à part · ton agent ne voit jamais ton mot de passe"
-    case "logged": return "Fenêtre ouverte sur \(a.host) · la fermer revient au même"
+      return now.isEmpty ? tr("Statut Notion · %@", ticket) : tr("Statut Notion, aujourd’hui « %@ » · %@", now, ticket)
+    case "login": return tr("Tu te connectes toi-même, dans une fenêtre Chrome à part · ton agent ne voit jamais ton mot de passe")
+    case "logged": return tr("Fenêtre ouverte sur %@ · la fermer revient au même", a.host)
     case "autonomy": // what it wants to do there, after the host
       let what = (a.text ?? "").replacingOccurrences(of: #"^\S+\s*[:,;-]?\s*"#, with: "", options: .regularExpression)
-      return (what.isEmpty ? "Cliquer, saisir, choisir" : what.prefix(1).uppercased() + what.dropFirst()) + " · \(a.host) seulement"
+      return tr("%@ · %@ seulement", what.isEmpty ? tr("Cliquer, saisir, choisir") : what.prefix(1).uppercased() + what.dropFirst(), a.host)
     default: return ticket
     }
   }
 }
 
 // One label for "read the rest" wherever a text is cut.
-enum ReadMore { static let label = "Lire tout" }
+enum ReadMore { static var label: String { tr("Lire tout") } }
 
 // An item behind the one in front: its mark, what it would do, its kind on the right. A plain row between hairlines;
 // a click brings it forward.
@@ -2018,7 +2026,7 @@ struct WaitRow: View {
 // Crew's own cards violet with its face, a question and a ticket move neutral.
 enum WaitLook {
   static func label(_ k: Waiting.Kind) -> String {
-    switch k { case .permission: return "Autorisation"; case .question: return "Question"; case .card(let c): return c.label }
+    switch k { case .permission: return tr("Autorisation"); case .question: return tr("Question"); case .card(let c): return c.label }
   }
   static func color(_ k: Waiting.Kind) -> Color {
     switch k { case .permission: return Ink.blueLight; case .question: return Ink.muted; case .card(let c): return CardKind.text(c) }
@@ -2107,7 +2115,7 @@ struct ProposalRow: View {
     HStack(spacing: 8) {
       // A pilot is no ticket: its name and the user's instruction. A ticket outside the inbox: its Notion title.
       if a.op == "pilot" {
-        Text("« \(a.title) »").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
+        Text(tr("« %@ »", a.title)).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
         Text(a.text ?? "").font(.system(size: 12.5)).foregroundStyle(Ink.muted).lineLimit(1)
       } else {
         Text(verbatim: a.topicId > 0 ? "#\(a.topicId)" : "Notion").font(.mono(11)).foregroundStyle(Ink.faint)
@@ -2121,7 +2129,7 @@ struct ProposalRow: View {
     .contentShape(Rectangle())
     .onHover { hover = $0 }
     .onTapGesture { if a.topicId > 0, !a.improvesCrew, a.op != "pilot" { model.open(page: .ticket(a.topicId)) } }
-    .help("Ouvrir #\(a.topicId)")
+    .help(tr("Ouvrir #%d", a.topicId))
   }
 }
 
@@ -2132,9 +2140,9 @@ struct TurnSummaryBlock: View {
   var summary: TurnSummary
   var body: some View {
     Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 5) {
-      row("Fait", summary.done)
-      row("En cours", summary.running)
-      row("Suite", summary.next)
+      row(tr("Fait"), summary.done)
+      row(tr("En cours"), summary.running)
+      row(tr("Suite"), summary.next)
     }
     .padding(.horizontal, 12).padding(.vertical, 9)
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -2164,7 +2172,7 @@ struct ReportCard: View {
       if !text.isEmpty {
         MarkdownView(full || text.count <= 600 ? text : String(text.prefix(600)) + "…", size: 13)
         if text.count > 600 {
-          Button(full ? "Réduire" : ReadMore.label) { full.toggle() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Ink.blueLight)
+          Button(full ? tr("Réduire") : ReadMore.label) { full.toggle() }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Ink.blueLight)
         }
       }
     }
@@ -2186,9 +2194,9 @@ struct PilotInspector: View {
       VStack(alignment: .leading, spacing: 18) {
         VStack(alignment: .leading, spacing: 8) {
           HStack {
-            Text("File").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+            Text(tr("File")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
             Spacer()
-            if let info { Text(verbatim: "\(info.done) sur \(info.total)").font(.system(size: 11.5)).foregroundStyle(Ink.faint) }
+            if let info { Text(tr("%d sur %d", info.done, info.total)).font(.system(size: 11.5)).foregroundStyle(Ink.faint) }
           }
           GeometryReader { g in
             ZStack(alignment: .leading) {
@@ -2203,7 +2211,7 @@ struct PilotInspector: View {
           ForEach(q?.waves ?? [], id: \.wave) { wave in
             VStack(alignment: .leading, spacing: 1) {
               if (q?.waves.count ?? 0) > 1 || wave.wave != nil {
-                Text(wave.wave.map { "Vague \($0)" + (wave.items.count > 1 ? " · en parallèle" : "") } ?? (wave.items.allSatisfy { $0.state == "handled" || $0.state == "skipped" } ? "Hors plan" : "Pas encore planifiés"))
+                Text(wave.wave.map { wave.items.count > 1 ? tr("Vague %d · en parallèle", $0) : tr("Vague %d", $0) } ?? (wave.items.allSatisfy { $0.state == "handled" || $0.state == "skipped" } ? tr("Hors plan") : tr("Pas encore planifiés")))
                   .font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint).padding(.horizontal, 8).padding(.bottom, 2)
               }
               ForEach(wave.items) { item in
@@ -2215,17 +2223,17 @@ struct PilotInspector: View {
         .padding(.horizontal, -8)
         if let info {
           VStack(alignment: .leading, spacing: 8) {
-            Text("Agents à la fois, au plus").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+            Text(tr("Agents à la fois, au plus")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
             Picker("", selection: Binding(get: { info.parallel }, set: { model.setPilot(pilotId, parallel: $0) })) {
               Text("1").tag(1); Text("2").tag(2); Text("3").tag(3); Text("4").tag(4)
             }
             .pickerStyle(.segmented).labelsHidden()
-            Text("Le pilote ne lance ensemble que des tickets qui touchent du code séparé. Une modification d’un fichier déjà changé par un autre agent t’attend sur son ticket, comme ses permissions.")
+            Text(tr("Le pilote ne lance ensemble que des tickets qui touchent du code séparé. Une modification d’un fichier déjà changé par un autre agent t’attend sur son ticket, comme ses permissions."))
               .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             if controls {
               HStack(spacing: 8) {
-                GhostButton(title: info.paused ? "Reprendre" : "Pause", key: "") { model.setPilot(pilotId, paused: !info.paused) }
-                GhostButton(title: "Arrêter le pilote", key: "") { model.stop(pilotId) }
+                GhostButton(title: info.paused ? tr("Reprendre") : tr("Pause"), key: "") { model.setPilot(pilotId, paused: !info.paused) }
+                GhostButton(title: tr("Arrêter le pilote"), key: "") { model.stop(pilotId) }
               }
             }
           }
@@ -2243,11 +2251,11 @@ struct QueueRow: View {
   var item: PilotItem
   var body: some View {
     let (mark, color, label): (String, Color, String) = switch item.phase {
-    case .handled: ("✓", Ink.green, item.note ?? "traité")
-    case .skipped: ("–", Ink.faint, item.note ?? "passé")
-    case .working: ("●", Ink.cyan, "au travail")
-    case .waiting: ("?", Ink.amber, item.childStatus == "failed" ? "en échec" : "t’attend")
-    case .reported: ("●", Ink.blueLight, "a fini, le pilote lit")
+    case .handled: ("✓", Ink.green, item.note ?? tr("traité"))
+    case .skipped: ("–", Ink.faint, item.note ?? tr("passé"))
+    case .working: ("●", Ink.cyan, AgentState.working.label)
+    case .waiting: ("?", Ink.amber, item.childStatus == "failed" ? AgentState.failed.label : AgentState.needsOk.label)
+    case .reported: ("●", Ink.blueLight, tr("a fini, le pilote lit"))
     case .todo: ("○", Ink.faint, "")
     }
     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -2262,7 +2270,7 @@ struct QueueRow: View {
         if item.zone != nil || item.afterTopic != nil {
           HStack(spacing: 6) {
             if let zone = item.zone { Text(zone).font(.mono(10.5)).foregroundStyle(Ink.faint).lineLimit(1) }
-            if let after = item.afterTopic { Text(verbatim: "après #\(after)").font(.system(size: 11)).foregroundStyle(Ink.faint) }
+            if let after = item.afterTopic { Text(tr("après #%d", after)).font(.system(size: 11)).foregroundStyle(Ink.faint) }
           }
         }
       }
@@ -2284,16 +2292,16 @@ struct PilotSheet: View {
       VStack(alignment: .leading, spacing: 14) {
         HStack(spacing: 8) {
           PilotIcon()
-          Text(verbatim: "Dépiler \(draft.wrappedValue.topics.count) tickets").font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(tr("Dépiler %d tickets", draft.wrappedValue.topics.count)).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
           Spacer()
           Text(draft.wrappedValue.query).font(.mono(11.5)).foregroundStyle(Ink.faint).lineLimit(1)
         }
-        TextField("Nom", text: draft.name).textFieldStyle(.plain).font(.system(size: 13.5, weight: .medium))
+        TextField(tr("Nom"), text: draft.name).textFieldStyle(.plain).font(.system(size: 13.5, weight: .medium))
           .padding(.horizontal, 10).frame(height: 32)
           .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Ink.line))
         ZStack(alignment: .topLeading) {
           if draft.wrappedValue.text.isEmpty {
-            Text("La consigne pour chaque ticket, ex. « Corrige si c’est simple, sinon explique-moi pourquoi. Une PR par ticket. »")
+            Text(tr("La consigne pour chaque ticket, ex. « Corrige si c’est simple, sinon explique-moi pourquoi. Une PR par ticket. »"))
               .font(.system(size: 13.5)).foregroundStyle(Ink.faint).padding(.horizontal, 5).padding(.vertical, 8).allowsHitTesting(false)
           }
           TextEditor(text: draft.text).font(.system(size: 13.5)).scrollContentBackground(.hidden).focused($focus)
@@ -2301,18 +2309,18 @@ struct PilotSheet: View {
         .padding(6).frame(height: 110)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focus ? Ink.blue.opacity(0.45) : Ink.line))
         HStack(spacing: 10) {
-          Text("Agents à la fois, au plus").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+          Text(tr("Agents à la fois, au plus")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
           Picker("", selection: draft.parallel) { Text("1").tag(1); Text("2").tag(2); Text("3").tag(3); Text("4").tag(4) }
             .pickerStyle(.segmented).labelsHidden().frame(width: 200)
           Spacer()
         }
-        Text("Le pilote repère la zone de code de chaque ticket et te propose un plan par vagues : en parallèle seulement ce qui ne se touche pas. Il ne lance rien avant ton go, ne clôt aucun ticket et n’écrit pas dans Notion.")
+        Text(tr("Le pilote repère la zone de code de chaque ticket et te propose un plan par vagues : en parallèle seulement ce qui ne se touche pas. Il ne lance rien avant ton go, ne clôt aucun ticket et n’écrit pas dans Notion."))
           .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
           Spacer()
-          Button("Annuler") { model.pilotDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
+          Button(tr("Annuler")) { model.pilotDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
           Button { model.launchPilot() } label: {
-            HStack(spacing: 8) { Text("Lancer le pilote"); Text("⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
+            HStack(spacing: 8) { Text(tr("Lancer le pilote")); Text("⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
               .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.onAccent)
               .padding(.horizontal, 14).frame(height: 32)
               .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.blue))
@@ -2347,7 +2355,7 @@ struct RemindSheet: View {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 10) {
           Icon(.clock, size: 17, line: 1.45).foregroundStyle(Ink.muted)
-          TextField("", text: draft.line, prompt: Text(merged ? "en prod : lancer le backfill" : "demain 10h relancer Sacha").foregroundColor(Ink.faint))
+          TextField("", text: draft.line, prompt: Text(merged ? tr("en prod : lancer le backfill") : tr("demain 10h relancer Sacha")).foregroundColor(Ink.faint))
             .textFieldStyle(.plain).font(.system(size: 15)).foregroundStyle(Ink.bright).focused($focus)
         }
         .padding(.horizontal, 16).frame(height: 52)
@@ -2356,7 +2364,7 @@ struct RemindSheet: View {
           if let r = d.parsed {
             Text(r.preview()).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
           } else {
-            Text(d.line.isEmpty ? "Quand, puis quoi : « demain 10h … », « lundi … », « dans 2h … », « en prod : … »" : "Quand ? « demain », « lundi 14h », « le 22/12 », « en prod »")
+            Text(d.line.isEmpty ? tr("Quand, puis quoi : « demain 10h … », « lundi … », « dans 2h … », « en prod : … »") : tr("Quand ? « demain », « lundi 14h », « le 22/12 », « en prod »"))
               .font(.system(size: 12.5)).foregroundStyle(Ink.faint).lineLimit(1)
           }
           Spacer(minLength: 8)
@@ -2365,12 +2373,12 @@ struct RemindSheet: View {
         }
         .padding(.horizontal, 16).frame(height: 38)
         if d.parsed?.kind == "wait" {
-          Text("Rangé dans « J’attends quelqu’un ». À la date de relance, il revient dans T’attend : « Relancer … ? ».")
+          Text(tr("Rangé dans « En attente de quelqu’un ». À la date de relance, il revient dans À moi : « Relancer … ? »."))
             .font(.system(size: 11.5)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.bottom, 12)
         }
         if d.parsed?.kind == "prod" {
-          Text("Vérifié les jours ouvrés à partir de 10 h : le ticket revient dès que ses PR mergées sont dans la version en prod.")
+          Text(tr("Vérifié les jours ouvrés à partir de 10 h : le ticket revient dès que ses PR mergées sont dans la version en prod."))
             .font(.system(size: 11.5)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, 16).padding(.bottom, 12)
         }
@@ -2399,7 +2407,7 @@ struct LaunchSheet: View {
       Color.black.opacity(0.25).ignoresSafeArea().onTapGesture { model.launchDraft = nil }
       VStack(alignment: .leading, spacing: 14) {
         VStack(alignment: .leading, spacing: 4) {
-          Text(fix ? "Lancer le fix" : "Lancer l’analyse").font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(fix ? tr("Lancer le fix") : tr("Lancer l’analyse")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
           HStack(spacing: 6) {
             Text(verbatim: "#\(d.topic)").font(.mono(11.5)).foregroundStyle(Ink.faint)
             Text(title).font(.system(size: 12.5)).foregroundStyle(Ink.muted).lineLimit(1)
@@ -2407,20 +2415,20 @@ struct LaunchSheet: View {
         }
         ZStack(alignment: .topLeading) {
           if d.text.isEmpty {
-            Text("Du contexte en plus ? ex. « Regarde RecordField, pas le backend. Sacha l’a reproduit sur Safari. »")
+            Text(tr("Du contexte en plus ? ex. « Regarde RecordField, pas le backend. Sacha l’a reproduit sur Safari. »"))
               .font(.system(size: 13.5)).foregroundStyle(Ink.faint).padding(.horizontal, 5).padding(.vertical, 8).allowsHitTesting(false)
           }
           TextEditor(text: draft.text).font(.system(size: 13.5)).scrollContentBackground(.hidden).focused($focus)
         }
         .padding(6).frame(height: 120)
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focus ? Ink.blue.opacity(0.45) : Ink.line))
-        Text("Gardé sur le ticket, dans l’inbox seulement (jamais dans Notion) : chaque agent lancé sur ce ticket le reçoit, l’agent libre et ceux d’un pilote compris.")
+        Text(tr("Gardé sur le ticket, dans l’inbox seulement (jamais dans Notion) : chaque agent lancé sur ce ticket le reçoit, la discussion et ceux d’un pilote compris."))
           .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
           Spacer()
-          Button("Annuler") { model.launchDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
+          Button(tr("Annuler")) { model.launchDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
           Button { model.confirmLaunch() } label: {
-            HStack(spacing: 8) { Text(fix ? "Lancer le fix" : "Lancer l’analyse"); Text(empty ? "↵" : "⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
+            HStack(spacing: 8) { Text(fix ? tr("Lancer le fix") : tr("Lancer l’analyse")); Text(empty ? "↵" : "⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
               .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.onAccent)
               .padding(.horizontal, 14).frame(height: 32)
               .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.blue))
@@ -2449,8 +2457,8 @@ struct NoteField: View {
   @State private var hover = false
   @FocusState private var focus: Bool
   var body: some View {
-    SideSection("Contexte pour les agents") {
-      TextField("", text: $text, prompt: Text("Ce que tout agent sur ce ticket doit savoir…").foregroundColor(Ink.faint), axis: .vertical)
+    SideSection(tr("Contexte pour les agents")) {
+      TextField("", text: $text, prompt: Text(tr("Ce que tout agent sur ce ticket doit savoir…")).foregroundColor(Ink.faint), axis: .vertical)
         .textFieldStyle(.plain).font(.system(size: 12.5)).foregroundStyle(Ink.text).lineSpacing(2).lineLimit(1...12).focused($focus)
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(focus ? Ink.bg : hover ? Ink.fill : .clear))
@@ -2478,8 +2486,8 @@ struct NoteField: View {
 struct DraftInspector: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      Text("Brouillon de tickets").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
-      Text("L’agent découpe ton texte en un ticket par sujet, choisit la base, cherche les tickets ouverts qui ressemblent et te montre un brouillon numéroté. Modifie-le en lui répondant : il ne crée rien dans Notion avant ton go.")
+      Text(tr("Brouillon de tickets")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
+      Text(tr("L’agent découpe ton texte en un ticket par sujet, choisit la base, cherche les tickets ouverts qui ressemblent et te montre un brouillon numéroté. Modifie-le en lui répondant : il ne crée rien dans Notion avant ton go."))
         .font(.system(size: 12.5)).foregroundStyle(Ink.text).fixedSize(horizontal: false, vertical: true)
       Spacer()
     }
@@ -2503,12 +2511,12 @@ struct NewTicketSheet: View {
       VStack(alignment: .leading, spacing: 14) {
         HStack(spacing: 8) {
           Image(systemName: "square.and.pencil").font(.system(size: 14)).foregroundStyle(Ink.blue)
-          Text(cut ? "Découper en tickets" : "Nouveau ticket").font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(cut ? tr("Découper en tickets") : tr("Nouveau ticket")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
           Spacer()
         }
         ZStack(alignment: .topLeading) {
           if draft.wrappedValue.text.isEmpty {
-            Text("Le titre du ticket. Ou colle un texte (un fil Slack, un compte rendu) pour le découper en tickets.")
+            Text(tr("Le titre du ticket. Ou colle un texte (un fil Slack, un compte rendu) pour le découper en tickets."))
               .font(.system(size: 13.5)).foregroundStyle(Ink.faint).padding(.horizontal, 5).padding(.vertical, 8).allowsHitTesting(false)
           }
           TextEditor(text: draft.text).font(.system(size: 13.5)).scrollContentBackground(.hidden).focused($focus)
@@ -2517,9 +2525,9 @@ struct NewTicketSheet: View {
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focus ? Ink.blue.opacity(0.45) : Ink.line))
         if !cut {
           HStack(spacing: 10) {
-            Text("Base").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+            Text(tr("Base")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
             if model.bases.isEmpty {
-              Text("Chargement des bases…").font(.system(size: 12.5)).foregroundStyle(Ink.faint)
+              Text(tr("Chargement des bases…")).font(.system(size: 12.5)).foregroundStyle(Ink.faint)
             } else {
               Picker("", selection: draft.base) {
                 ForEach(model.bases) { b in Text(b.title).tag(Optional(b.id)) }
@@ -2530,14 +2538,14 @@ struct NewTicketSheet: View {
           }
         }
         Text(cut
-          ? "Un agent fait un ticket par sujet, cherche les doublons et te montre un brouillon. Rien n’est créé dans Notion sans ton go."
-          : "Créé dans Notion à ton nom, il arrive dans « À faire ». Plusieurs lignes : un agent les découpe en tickets.")
+          ? tr("Un agent fait un ticket par sujet, cherche les doublons et te montre un brouillon. Rien n’est créé dans Notion sans ton go.")
+          : tr("Créé dans Notion à ton nom, il arrive dans « À faire ». Plusieurs lignes : un agent les découpe en tickets."))
           .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
           Spacer()
-          Button("Annuler") { model.ticketDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
+          Button(tr("Annuler")) { model.ticketDraft = nil }.buttonStyle(.plain).foregroundStyle(Ink.muted).padding(.horizontal, 10)
           Button { model.submitNewTicket() } label: {
-            HStack(spacing: 8) { Text(cut ? "Préparer les tickets" : "Créer le ticket"); Text("⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
+            HStack(spacing: 8) { Text(cut ? tr("Préparer les tickets") : tr("Créer le ticket")); Text("⌘↵").font(.system(size: 11.5, weight: .medium)).opacity(0.75) }
               .font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.onAccent)
               .padding(.horizontal, 14).frame(height: 32)
               .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Ink.blue))

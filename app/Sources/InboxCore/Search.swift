@@ -86,7 +86,7 @@ public struct SearchQuery: Equatable {
       case "none", "aucun": return t.agents.isEmpty
       case "blocked", "bloque": return rank >= 4
       case "waiting", "attend", "input": return rank == 5
-      case "failed", "echec": return rank == 4
+      case "failed", "echec", "erreur": return rank == 4
       case "working", "travaille": return rank == 3
       case "open", "ouvert": return rank == 2
       case "paused", "pause", "closed": return !t.agents.isEmpty && rank == 1
@@ -166,38 +166,44 @@ public struct Suggestion: Equatable, Identifiable {
 }
 
 extension SearchQuery {
-  public static let values: [String: [(String, String)]] = [
-    "agent": [("blocked", "attend ou en échec"), ("waiting", "attend ta réponse"), ("failed", "en échec"),
-              ("working", "travaille"), ("paused", "en pause, reprenable"), ("any", "au moins un agent"),
-              ("none", "aucun agent"), ("fix", "agent fix"), ("analyse", "agent analyse")],
-    "notion": [("open", "pas fermé dans Notion"), ("closed", "fermé dans Notion"), ("review", "statut contenant « review »")],
-    "pr": [("any", "au moins une PR"), ("none", "aucune PR"), ("open", "PR ouverte"), ("draft", "PR en brouillon"),
-           ("failing", "checks en échec"), ("changes", "changements demandés"), ("approved", "approuvée"),
-           ("merged", "fusionnée"), ("closed", "fermée")],
-    "is": [("unread", "non lu"), ("stale", "sans nouvelle depuis 3 j"), ("todo", "à faire"), ("doing", "en cours"),
-           ("you", "dans À toi"), ("done", "terminé"), ("ignored", "ignoré"), ("closed", "terminé ou ignoré"), ("muted", "auteur en sourdine")],
-    "event": [("mention", "dernier événement : mention"), ("comment", "commentaire"), ("assigned", "assignation"),
-              ("status", "changement de statut"), ("new", "nouveau ticket"), ("manual", "ajouté à la main")],
-    "age": [(">3j", "plus de 3 jours"), ("<1h", "moins d’une heure"), (">1j", "plus d’un jour")],
-    "tag": [],
-    "parent": [("any", "a un ticket parent"), ("none", "sans parent")],
-    "by": [],
-    "people": [],
-  ]
+  public static var values: [String: [(String, String)]] {
+    [
+      "agent": [("blocked", tr("attend ton ok ou en erreur")), ("waiting", AgentState.needsOk.label), ("failed", AgentState.failed.label),
+                ("working", AgentState.working.label), ("paused", tr("en pause, reprenable")), ("any", tr("au moins un agent")),
+                ("none", tr("aucun agent")), ("fix", tr("agent fix")), ("analyse", tr("agent analyse"))],
+      "notion": [("open", tr("pas fermé dans Notion")), ("closed", tr("fermé dans Notion")), ("review", tr("statut contenant « review »"))],
+      "pr": [("any", tr("au moins une PR")), ("none", tr("aucune PR")), ("open", tr("PR ouverte")), ("draft", tr("PR en brouillon")),
+             ("failing", tr("checks en échec")), ("changes", tr("changements demandés")), ("approved", tr("approuvée")),
+             ("merged", tr("fusionnée")), ("closed", tr("fermée"))],
+      "is": [("unread", tr("non lu")), ("stale", tr("sans nouvelle depuis 3 j")), ("todo", tr("à faire")), ("doing", tr("en cours")),
+             ("you", tr("dans À toi")), ("done", tr("terminé")), ("ignored", tr("ignoré")), ("closed", tr("terminé ou ignoré")), ("muted", tr("auteur en sourdine"))],
+      "event": [("mention", tr("dernier événement : mention")), ("comment", tr("commentaire")), ("assigned", tr("assignation")),
+                ("status", tr("changement de statut")), ("new", tr("nouveau ticket")), ("manual", tr("ajouté à la main"))],
+      "age": [(">3j", tr("plus de 3 jours")), ("<1h", tr("moins d’une heure")), (">1j", tr("plus d’un jour"))],
+      "tag": [],
+      "parent": [("any", tr("a un ticket parent")), ("none", tr("sans parent"))],
+      "by": [],
+      "people": [],
+    ]
+  }
 
-  static let keyHints: [String: String] = [
-    "agent": "état de l’agent", "notion": "statut Notion", "pr": "numéro, présence ou statut de PR", "is": "état dans l’inbox",
-    "tag": "tag du titre", "parent": "mot du ticket parent", "by": "qui l’a remonté", "people": "personne sur le ticket", "event": "dernier événement", "age": "dernière activité",
-  ]
+  static var keyHints: [String: String] {
+    [
+      "agent": tr("état de l’agent"), "notion": tr("statut Notion"), "pr": tr("numéro, présence ou statut de PR"), "is": tr("état dans l’inbox"),
+      "tag": tr("tag du titre"), "parent": tr("mot du ticket parent"), "by": tr("qui l’a remonté"), "people": tr("personne sur le ticket"), "event": tr("dernier événement"), "age": tr("dernière activité"),
+    ]
+  }
 
-  public static let presets: [(String, String)] = [
-    ("Ce qui m’attend", "agent:blocked"),
-    ("À clore", "notion:closed is:open"),
-    ("Non lus sans agent", "is:unread agent:none"),
-    ("Endormis", "is:stale"),
-    ("En cours avec PR", "is:doing pr:any"),
-    ("Mentions", "event:mention"),
-  ]
+  public static var presets: [(String, String)] {
+    [
+      (tr("Ce qui m’attend"), "agent:blocked"),
+      (tr("À clore"), "notion:closed is:open"),
+      (tr("Non lus sans agent"), "is:unread agent:none"),
+      (tr("Endormis"), "is:stale"),
+      (tr("En cours avec PR"), "is:doing pr:any"),
+      (tr("Mentions"), "event:mention"),
+    ]
+  }
 
   // by: and people: offer the names found on open tickets (done and ignored ones left out, so someone with nothing
   // left is not offered), most frequent first, as their first name.
@@ -211,7 +217,7 @@ extension SearchQuery {
       }
     }
     return count.sorted { $0.value.n != $1.value.n ? $0.value.n > $1.value.n : $0.key < $1.key }
-      .map { ($0.key, "\($0.value.name) · \($0.value.n) ticket\($0.value.n > 1 ? "s" : "") en cours") }
+      .map { ($0.key, $0.value.n > 1 ? tr("%@ · %d tickets en cours", $0.value.name, $0.value.n) : tr("%@ · %d ticket en cours", $0.value.name, $0.value.n)) }
   }
 
   public static func suggestions(for input: String, topics: [Topic] = []) -> [Suggestion] {

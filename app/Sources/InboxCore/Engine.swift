@@ -240,7 +240,7 @@ public struct ProposedAction: Equatable, Sendable, Identifiable, Decodable {
   // stays a ticket card even with the prod reminder that goes with it.
   public enum Kind: Sendable { case crew, reminder, ticket, permission
     public var label: String {
-      switch self { case .crew: return "Pour Crew"; case .reminder: return "Rappel"; case .ticket: return "Ticket"; case .permission: return "Autorisation" }
+      switch self { case .crew: return tr("Pour Crew"); case .reminder: return tr("Rappel"); case .ticket: return tr("Ticket"); case .permission: return tr("Autorisation") }
     }
   }
   public static func kind(_ actions: [ProposedAction]) -> Kind {
@@ -250,70 +250,70 @@ public struct ProposedAction: Equatable, Sendable, Identifiable, Decodable {
   // "Terminé", "Plus tard · quand c’est en prod", "Plus tard · demain 10:00".
   public func label(now: Date = Date()) -> String {
     switch op {
-    case "todo": return "À faire"
-    case "doing": return "En cours"
-    case "done": return "Terminé"
-    case "ignored": return "Ignorer"
-    case "unremind": return "Retirer le rappel"
-    case "analyse": return "Lancer une analyse"
+    case "todo": return tr("À faire")
+    case "doing": return tr("En cours")
+    case "done": return tr("Terminé")
+    case "ignored": return tr("Ignoré")
+    case "unremind": return tr("Retirer le rappel")
+    case "analyse": return tr("Lancer une analyse")
     case "remember": return Self.scopeLabel(when)
-    case "build": return "Un agent dédié s’en charge"
-    case "fix": return "Branche, correctif, tests et PR"
-    case "verify": return "Vérifier dans le navigateur"
-    case "fixci": return "Corriger la CI"
-    case "next": return "Ton agent continue"
-    case "login": return "Me connecter"
-    case "logged": return "C’est fait"
-    case "autonomy": return "Autoriser sur ce site"
+    case "build": return tr("Un agent dédié s’en charge")
+    case "fix": return tr("Branche, correctif, tests et PR")
+    case "verify": return tr("Vérifier dans le navigateur")
+    case "fixci": return tr("Corriger la CI")
+    case "next": return tr("Ton agent continue")
+    case "login": return tr("Me connecter")
+    case "logged": return tr("C’est fait")
+    case "autonomy": return tr("Autoriser sur ce site")
     case "notion_status": return "Notion · " + (text ?? "")
-    case "assign": return "M’assigner dans Notion"
-    case "pilot": return "Lancer un pilote"
+    case "assign": return tr("M’assigner dans Notion")
+    case "pilot": return tr("Lancer un pilote")
     case "remind":
-      let w = when == "prod" ? "quand c’est en prod" : Reminder(kind: "date", dueAt: when).when(now: now)
-      return "Plus tard · " + w + ((text ?? "").isEmpty ? "" : " · " + text!)
+      let w = when == "prod" ? tr("quand c’est en prod") : Reminder(kind: "date", dueAt: when).when(now: now)
+      return tr("Plus tard · %@", w) + ((text ?? "").isEmpty ? "" : " · " + text!)
     default: return op
     }
   }
 }
 
 extension ProposedAction {
-  // The card's main button: what applying does, as a verb ("Clore le ticket"), never a bare "Appliquer" when it can
-  // say more. Several moves of one kind: "Clore les 3 tickets"; a mix: "Appliquer".
+  // The card's main button: what applying does, always a verb and its object ("Clore le ticket", "Lancer le fix"), the
+  // same pattern on every card. Several moves of one kind: "Clore les 3 tickets"; a mix: "Appliquer les 2 actions".
   public static func verb(_ actions: [ProposedAction]) -> String {
-    if actions.contains(where: { $0.op == "pilot" }) { return "Lancer le pilote" }
-    guard let a = actions.first else { return "Appliquer" }
+    if actions.contains(where: { $0.op == "pilot" }) { return tr("Lancer le pilote") }
+    guard let a = actions.first else { return tr("Appliquer") }
     if actions.count > 1 {
-      guard actions.allSatisfy({ $0.op == a.op }) else { return "Appliquer" }
+      guard actions.allSatisfy({ $0.op == a.op }) else { return tr("Appliquer les %d actions", actions.count) }
       let n = actions.count
       switch a.op {
-      case "done": return "Clore les \(n) tickets"
-      case "doing": return "Passer les \(n) tickets en cours"
-      case "todo": return "Mettre les \(n) tickets à faire"
-      case "ignored": return "Ignorer les \(n) tickets"
-      case "assign": return "M’assigner les \(n) tickets"
-      default: return "Appliquer"
+      case "done": return tr("Clore les %d tickets", n)
+      case "doing": return tr("Passer les %d tickets en cours", n)
+      case "todo": return tr("Mettre les %d tickets à faire", n)
+      case "ignored": return tr("Ignorer les %d tickets", n)
+      case "assign": return tr("M’assigner les %d tickets", n)
+      default: return tr("Appliquer les %d actions", n)
       }
     }
     switch a.op {
-    case "done": return "Clore le ticket"
-    case "doing": return "Passer en cours"
-    case "todo": return "Mettre à faire"
-    case "ignored": return "Ignorer le ticket"
-    case "remind": return "Programmer le rappel"
-    case "unremind": return "Retirer le rappel"
-    case "analyse": return "Lancer l’analyse"
-    case "build": return "Confier à un agent"
-    case "fix": return "Lancer la correction"
-    case "verify": return "Vérifier"
-    case "fixci": return "Corriger la CI"
-    case "remember": return "Retenir"
-    case "next": return "Vas-y"
-    case "login": return "Me connecter"
-    case "logged": return "C’est fait"
-    case "autonomy": return "Autoriser"
-    case "notion_status": return (a.text ?? "").isEmpty ? "Changer le statut" : "Passer en « \(a.text!) »"
-    case "assign": return "M’assigner"
-    default: return "Appliquer"
+    case "done": return tr("Clore le ticket")
+    case "doing": return tr("Passer le ticket en cours")
+    case "todo": return tr("Mettre le ticket à faire")
+    case "ignored": return tr("Ignorer le ticket")
+    case "remind": return tr("Programmer le rappel")
+    case "unremind": return tr("Retirer le rappel")
+    case "analyse": return tr("Lancer l’analyse")
+    case "build": return tr("Confier à un agent")
+    case "fix": return tr("Lancer le fix")
+    case "verify": return tr("Vérifier dans le navigateur")
+    case "fixci": return tr("Corriger la CI")
+    case "remember": return tr("Retenir la règle")
+    case "next": return tr("Continuer")
+    case "login": return tr("Ouvrir la connexion")
+    case "logged": return tr("Confirmer la connexion")
+    case "autonomy": return tr("Autoriser sur ce site")
+    case "notion_status": return (a.text ?? "").isEmpty ? tr("Changer le statut") : tr("Passer en « %@ »", a.text!)
+    case "assign": return tr("M’assigner le ticket")
+    default: return tr("Appliquer")
     }
   }
 }
@@ -327,12 +327,14 @@ extension ProposedAction {
     // Assign then pilot: the pilot is what the user gets, on its tickets and the assigned ones.
     if let p = actions.first(where: { $0.op == "pilot" }) {
       let n = p.topics.count + actions.filter { $0.op == "assign" && ($0.topicId == 0 || !p.topics.contains($0.topicId)) }.count
-      let assigns = actions.contains { $0.op == "assign" } ? "M’assigner et lancer" : "Lancer"
-      return "\(assigns) le pilote « \(p.title) » sur \(n) ticket\(n > 1 ? "s" : "")"
+      if actions.contains(where: { $0.op == "assign" }) {
+        return n > 1 ? tr("M’assigner et lancer le pilote « %@ » sur %d tickets", p.title, n) : tr("M’assigner et lancer le pilote « %@ » sur %d ticket", p.title, n)
+      }
+      return n > 1 ? tr("Lancer le pilote « %@ » sur %d tickets", p.title, n) : tr("Lancer le pilote « %@ » sur %d ticket", p.title, n)
     }
-    if actions.count > 1, actions.allSatisfy({ $0.op == "assign" }) { return "M’assigner \(actions.count) tickets dans Notion" }
+    if actions.count > 1, actions.allSatisfy({ $0.op == "assign" }) { return tr("M’assigner %d tickets dans Notion", actions.count) }
     if actions.count > 1 {
-      if actions.allSatisfy({ $0.op == a.op }), moves.contains(a.op) { return "\(actions.count) tickets → \(a.label(now: now))" }
+      if actions.allSatisfy({ $0.op == a.op }), moves.contains(a.op) { return tr("%d tickets → %@", actions.count, a.label(now: now)) }
       return (headline([a], title: title, now: now) ?? "") + " (+\(actions.count - 1))"
     }
     let t = title(a.topicId) ?? a.title
@@ -341,33 +343,33 @@ extension ProposedAction {
     switch a.op {
     case "remind": // what to do then; its mark says it is a reminder, its detail says when
       if !text.isEmpty { return text }
-      return "Rappel " + (a.when == "prod" ? "quand c’est en prod" : Reminder(kind: "date", dueAt: a.when).when(now: now))
-    case "unremind": return "Retirer le rappel de #\(a.topicId)"
-    case "build": return "Confier à un agent : « \(a.title) »"
-    case "fix": return "Lancer la correction sur " + named
+      return tr("Rappel %@", a.when == "prod" ? tr("quand c’est en prod") : Reminder(kind: "date", dueAt: a.when).when(now: now))
+    case "unremind": return tr("Retirer le rappel de #%d", a.topicId)
+    case "build": return tr("Confier à un agent : « %@ »", a.title)
+    case "fix": return tr("Lancer le fix sur %@", named)
     case "verify": // its short name, else the scenario's first step
       let name = a.title.isEmpty ? String(text.split(separator: "\n").first ?? "") : a.title
-      return "Vérifier « \(name) » dans le navigateur"
+      return tr("Vérifier « %@ » dans le navigateur", name)
     case "fixci": // the failing test and its cause, first line
       let first = String(text.split(separator: "\n").first ?? "").trimmingCharacters(in: .whitespaces)
-      return first.isEmpty ? "Corriger la CI" : "Corriger la CI : " + first
-    case "remember": return "Retenir « \(text) »"
+      return first.isEmpty ? tr("Corriger la CI") : tr("Corriger la CI : %@", first)
+    case "remember": return tr("Retenir « %@ »", text)
     case "next": return text.isEmpty ? a.title : text // the agent's Suite, in its words
-    case "login": return "Connexion requise sur \(a.host)"
-    case "logged": return "Connecte-toi dans la fenêtre Chrome, puis clique C’est fait"
-    case "autonomy": return "Agir en autonomie sur \(a.host) ?"
-    case "analyse": return "Analyser " + named
+    case "login": return tr("Connexion requise sur %@", a.host)
+    case "logged": return tr("Connecte-toi dans la fenêtre Chrome, puis confirme la connexion")
+    case "autonomy": return tr("Agir en autonomie sur %@ ?", a.host)
+    case "analyse": return tr("Analyser %@", named)
     case "notion_status": return named + " → " + text // the status, as Notion names it
-    case "assign": return "M’assigner " + named + " dans Notion"
+    case "assign": return tr("M’assigner %@ dans Notion", named)
     default: return moves.contains(a.op) ? named + " → " + a.label(now: now) : a.op
     }
   }
 
   // Who an instruction kept goes to: "agent:fix" → "Pour tes agents fix".
   public static func scopeLabel(_ scope: String?) -> String {
-    guard let s = scope, s.hasPrefix("agent:") else { return "Pour tous tes agents" }
+    guard let s = scope, s.hasPrefix("agent:") else { return tr("Pour tous tes agents") }
     let kind = String(s.dropFirst(6))
-    return "Pour tes agents " + (kind == "chat" ? "libres" : kind)
+    return kind == "chat" ? tr("Pour tes agents de discussion") : tr("Pour tes agents %@", kind)
   }
 }
 
@@ -426,8 +428,8 @@ public enum TranscriptItem: Identifiable, Equatable, Sendable {
     items.compactMap { item in
       guard case .tool(let s, _, let name, _, _, _) = item else { return item }
       switch name {
-      case "mcp__assistant__inbox_overview": return .note(seq: s, text: "A lu l’inbox")
-      case "mcp__assistant__topic_detail": return .note(seq: s, text: "A lu des tickets en détail")
+      case "mcp__assistant__inbox_overview": return .note(seq: s, text: tr("A lu l’inbox"))
+      case "mcp__assistant__topic_detail": return .note(seq: s, text: tr("A lu des tickets en détail"))
       case "ToolSearch", "mcp__assistant__show_tickets", "mcp__assistant__propose_actions": return nil
       default: return item
       }
@@ -503,7 +505,7 @@ public struct Transcript: Equatable, Sendable {
       let text = d["text"]?.string ?? ""
       // Crew's own words to the agent (a card answered, a red CI): not the user's.
       switch d["from"]?.string {
-      case "pilot": items.append(.report(seq: e.seq, title: "Consigne du pilote", text: text))
+      case "pilot": items.append(.report(seq: e.seq, title: tr("Consigne du pilote"), text: text))
       case "crew": items.append(.report(seq: e.seq, title: "Crew", text: text))
       default: items.append(.user(seq: e.seq, text: text))
       }
@@ -512,11 +514,11 @@ public struct Transcript: Equatable, Sendable {
       let text = d["text"]?.string ?? ""
       let body = text.split(separator: "\n", maxSplits: 1).dropFirst().first.map(String.init) ?? ""
       if d["resumed"]?.bool == true {
-        items.append(.note(seq: e.seq, text: "La file reprend"))
+        items.append(.note(seq: e.seq, text: tr("La file reprend")))
       } else {
         let topic = d["topic_id"]?.number.map { "#\(Int($0))" } ?? ""
         let failed = d["status"]?.string == "failed"
-        items.append(.report(seq: e.seq, title: "\(topic) · \(failed ? "agent en échec" : "l’agent a fini son tour")", text: body))
+        items.append(.report(seq: e.seq, title: failed ? tr("%@ · agent en échec", topic) : tr("%@ · l’agent a fini son tour", topic), text: body))
       }
     case "text": items.append(.text(seq: e.seq, text: d["text"]?.string ?? ""))
     case "init": model = d["model"]?.string
@@ -563,16 +565,16 @@ public struct Transcript: Equatable, Sendable {
       items.append(.result(seq: e.seq, ok: d["subtype"]?.string == "success", turns: d["turns"]?.number.map(Int.init),
                            seconds: ms.map { $0 / 1000 }))
     case "error": items.append(.failure(seq: e.seq, message: d["message"]?.string ?? ""))
-    case "adopted": items.append(.note(seq: e.seq, text: "Repris de Rex : la suite se passe ici"))
-    case "reopened": items.append(.note(seq: e.seq, text: "Rouverte : la conversation reprend où elle en était"))
-    case "recovered": items.append(.note(seq: e.seq, text: "Session précédente introuvable : Crew reprend avec un résumé de la conversation"))
-    case "allowed": items.append(.note(seq: e.seq, text: "Autorisé par ta règle « \(d["text"]?.string ?? "?") »"))
-    case "remembered": items.append(.note(seq: e.seq, text: "Retenu : la prochaine fois, il ne te le demandera plus"))
-    case "rules": items.append(.note(seq: e.seq, text: "Consignes de Crew mises à jour pour cette conversation"))
-    case "notion": items.append(.note(seq: e.seq, text: "#\(Int(d["topic_id"]?.number ?? 0)) passé en « \(d["status"]?.string ?? "?") » dans Notion"))
+    case "adopted": items.append(.note(seq: e.seq, text: tr("Repris de Rex : la suite se passe ici")))
+    case "reopened": items.append(.note(seq: e.seq, text: tr("Rouverte : la conversation reprend où elle en était")))
+    case "recovered": items.append(.note(seq: e.seq, text: tr("Session précédente introuvable : Crew reprend avec un résumé de la conversation")))
+    case "allowed": items.append(.note(seq: e.seq, text: tr("Autorisé par ta règle « %@ »", d["text"]?.string ?? "?")))
+    case "remembered": items.append(.note(seq: e.seq, text: tr("Retenu : la prochaine fois, il ne te le demandera plus")))
+    case "rules": items.append(.note(seq: e.seq, text: tr("Consignes de Crew mises à jour pour cette conversation")))
+    case "notion": items.append(.note(seq: e.seq, text: tr("#%d passé en « %@ » dans Notion", Int(d["topic_id"]?.number ?? 0), d["status"]?.string ?? "?")))
     case "assigned":
       let n = Int(d["topic_id"]?.number ?? 0)
-      items.append(.note(seq: e.seq, text: d["changed"]?.bool == false ? "Déjà assigné à #\(n) dans Notion" : "Assigné à #\(n) dans Notion"))
+      items.append(.note(seq: e.seq, text: d["changed"]?.bool == false ? tr("Déjà assigné à #%d dans Notion", n) : tr("Assigné à #%d dans Notion", n)))
     case "pilot_started": items.append(.pilotStarted(seq: e.seq, id: Int(d["id"]?.number ?? 0), name: d["name"]?.string ?? ""))
     case "proposal":
       let actions = (d["actions"]?.array ?? []).map {
@@ -595,9 +597,9 @@ public struct Transcript: Equatable, Sendable {
       }
     case "context":
       let t = d["text"]?.string ?? ""
-      items.append(.note(seq: e.seq, text: t.hasPrefix("Tu es le pilote") ? "Pilote : il a la file et ta consigne, il propose un plan avant de lancer"
-        : t.hasPrefix("Tu es l'assistant") ? "Crew lit toute l’inbox et te propose des rangements, sans rien changer seul"
-        : "Agent libre sur le ticket : il lit ton premier message, rien avant"))
+      items.append(.note(seq: e.seq, text: Self.isPilotBrief(t) ? tr("Pilote : il a la file et ta consigne, il propose un plan avant de lancer")
+        : Self.isAssistantBrief(t) ? tr("Crew lit toute l’inbox et te propose des rangements, sans rien changer seul")
+        : tr("Discussion sur le ticket : elle lit ton premier message, rien avant")))
     case "restarted":
       // The engine restarted: what was held can no longer be answered.
       items = items.map {
@@ -607,7 +609,7 @@ public struct Transcript: Equatable, Sendable {
         default: return $0
         }
       }
-      items.append(.note(seq: e.seq, text: "Le moteur a redémarré : écris-lui pour qu’il reprenne"))
+      items.append(.note(seq: e.seq, text: tr("Le moteur a redémarré : écris-lui pour qu’il reprenne")))
     default: break
     }
   }
@@ -616,47 +618,54 @@ public struct Transcript: Equatable, Sendable {
   // A pilot's tools, in words: what it did, on which tickets.
   public static func toolName(_ tool: String) -> String {
     switch tool {
-    case "mcp__pilot__list_queue": return "Lit la file"
-    case "mcp__pilot__set_plan": return "Planifie"
-    case "mcp__pilot__start_agent": return "Lance un agent"
-    case "mcp__pilot__agent_result": return "Lit le résultat"
-    case "mcp__pilot__message_agent": return "Écrit à l’agent"
-    case "mcp__pilot__mark_ticket": return "Marque"
+    case "mcp__pilot__list_queue": return tr("Lit la file")
+    case "mcp__pilot__set_plan": return tr("Planifie")
+    case "mcp__pilot__start_agent": return tr("Lance un agent")
+    case "mcp__pilot__agent_result": return tr("Lit le résultat")
+    case "mcp__pilot__message_agent": return tr("Écrit à l’agent")
+    case "mcp__pilot__mark_ticket": return tr("Marque")
     default:
       if tool.hasPrefix(Self.browser) { return Self.browserVerb(String(tool.dropFirst(Self.browser.count))) }
-      if tool.hasSuffix("notion-fetch") { return "Lit la page Notion" }
+      if tool.hasSuffix("notion-fetch") { return tr("Lit la page Notion") }
       return tool
     }
   }
 
   // The agent's own test browser (Playwright MCP): each call one quiet line, a verb and what it acts on.
   public static let browser = "mcp__browser__browser_"
+
+  // A context note's brief, told by its opener: the engine writes them in English (« You are the pilot of a queue… »,
+  // « You are <name>'s assistant… »); older transcripts kept the French ones.
+  static func isPilotBrief(_ t: String) -> Bool { t.hasPrefix("You are the pilot") || t.hasPrefix("Tu es le pilote") }
+  static func isAssistantBrief(_ t: String) -> Bool {
+    (t.hasPrefix("You are ") && t.contains("'s assistant on their inbox")) || t.hasPrefix("Tu es l'assistant") || t.hasPrefix("Tu es l’assistant")
+  }
   static func browserVerb(_ action: String) -> String {
     switch action {
-    case "navigate": return "Ouvre"
-    case "navigate_back": return "Revient en arrière"
-    case "click": return "Clique"
-    case "type": return "Tape"
-    case "fill_form": return "Remplit"
-    case "press_key": return "Appuie sur"
-    case "select_option": return "Choisit"
-    case "hover": return "Survole"
-    case "drag": return "Glisse"
-    case "take_screenshot": return "Capture"
-    case "snapshot": return "Lit la page"
-    case "wait_for": return "Attend"
-    case "console_messages": return "Lit la console"
-    case "network_requests", "network_request": return "Lit le réseau"
-    case "evaluate": return "Exécute du JS"
-    case "tabs": return "Onglets"
-    case "resize": return "Redimensionne"
-    case "close": return "Ferme le navigateur"
-    case "handle_dialog": return "Répond à la boîte de dialogue"
-    case "file_upload": return "Envoie un fichier"
+    case "navigate": return tr("Ouvre")
+    case "navigate_back": return tr("Revient en arrière")
+    case "click": return tr("Clique")
+    case "type": return tr("Tape")
+    case "fill_form": return tr("Remplit")
+    case "press_key": return tr("Appuie sur")
+    case "select_option": return tr("Choisit")
+    case "hover": return tr("Survole")
+    case "drag": return tr("Glisse")
+    case "take_screenshot": return tr("Capture")
+    case "snapshot": return tr("Lit la page")
+    case "wait_for": return tr("Attend")
+    case "console_messages": return tr("Lit la console")
+    case "network_requests", "network_request": return tr("Lit le réseau")
+    case "evaluate": return tr("Exécute du JS")
+    case "tabs": return tr("Onglets")
+    case "resize": return tr("Redimensionne")
+    case "close": return tr("Ferme le navigateur")
+    case "handle_dialog": return tr("Répond à la boîte de dialogue")
+    case "file_upload": return tr("Envoie un fichier")
     default: return action.replacingOccurrences(of: "_", with: " ").capitalized
     }
   }
-  // "localhost:3000/campaigns", "« Enregistrer »", "Enter".
+  // "localhost:3000/campaigns", "« Enregistrer »" (“Enregistrer” in English), "Enter".
   static func browserSummary(_ action: String, _ input: JSONValue) -> String {
     switch action {
     case "navigate", "tabs":
@@ -665,17 +674,17 @@ public struct Transcript: Equatable, Sendable {
       let port = u.port.map { ":\($0)" } ?? ""
       let rest = u.path == "/" ? "" : u.path
       return host + port + rest + (u.query.map { "?" + $0 } ?? "")
-    case "take_screenshot": return input["element"]?.string.map { "« \($0) »" } ?? (input["fullPage"]?.bool == true ? "page entière" : "")
-    case "type": return input["text"]?.string.map { "« \($0) »" } ?? ""
+    case "take_screenshot": return input["element"]?.string.map(L10n.quoted) ?? (input["fullPage"]?.bool == true ? tr("page entière") : "")
+    case "type": return input["text"]?.string.map(L10n.quoted) ?? ""
     case "press_key": return input["key"]?.string ?? ""
     case "fill_form":
       let n = input["fields"]?.array.count ?? 0
-      return "\(n) champ\(n > 1 ? "s" : "")"
-    case "select_option": return (input["values"]?.array ?? []).compactMap(\.string).map { "« \($0) »" }.joined(separator: ", ")
+      return n > 1 ? tr("%d champs", n) : tr("%d champ", n)
+    case "select_option": return (input["values"]?.array ?? []).compactMap(\.string).map(L10n.quoted).joined(separator: ", ")
     case "wait_for":
-      if let t = input["text"]?.string { return "« \(t) »" }
+      if let t = input["text"]?.string { return L10n.quoted(t) }
       return input["time"]?.number.map { "\(Int($0)) s" } ?? ""
-    default: return input["element"]?.string.map { "« \($0) »" } ?? ""
+    default: return input["element"]?.string.map(L10n.quoted) ?? ""
     }
   }
 
@@ -683,16 +692,16 @@ public struct Transcript: Equatable, Sendable {
   public static func requestHeadline(_ tool: String, _ input: JSONValue) -> String {
     let file = (input["file_path"]?.string ?? input["notebook_path"]?.string).map { ($0 as NSString).lastPathComponent }
     switch tool {
-    case "Bash": return "Lancer " + (input["command"]?.string.map { $0.split(separator: "\n").first.map(String.init) ?? $0 } ?? "une commande")
-    case "Edit", "MultiEdit", "NotebookEdit": return "Modifier " + (file ?? "un fichier")
-    case "Write": return "Écrire " + (file ?? "un fichier")
-    case "WebFetch": return "Ouvrir " + (input["url"]?.string ?? "une page web")
-    case "WebSearch": return "Chercher « \(input["query"]?.string ?? "") » sur le web"
-    case "ExitPlanMode": return "Approuver le plan et sortir de la lecture seule"
+    case "Bash": return input["command"]?.string.map { tr("Lancer %@", $0.split(separator: "\n").first.map(String.init) ?? $0) } ?? tr("Lancer une commande")
+    case "Edit", "MultiEdit", "NotebookEdit": return file.map { tr("Modifier %@", $0) } ?? tr("Modifier un fichier")
+    case "Write": return file.map { tr("Écrire %@", $0) } ?? tr("Écrire un fichier")
+    case "WebFetch": return input["url"]?.string.map { tr("Ouvrir %@", $0) } ?? tr("Ouvrir une page web")
+    case "WebSearch": return tr("Chercher « %@ » sur le web", input["query"]?.string ?? "")
+    case "ExitPlanMode": return tr("Approuver le plan et sortir de la lecture seule")
     case _ where tool.hasPrefix(Self.browser):
       let action = String(tool.dropFirst(Self.browser.count))
-      return "Navigateur de test : " + [browserVerb(action), browserSummary(action, input)].filter { !$0.isEmpty }.joined(separator: " ")
-    default: return "Utiliser " + (tool.hasPrefix("mcp__") ? tool.split(separator: "__").dropFirst().joined(separator: " · ") : tool)
+      return tr("Navigateur de test : %@", [browserVerb(action), browserSummary(action, input)].filter { !$0.isEmpty }.joined(separator: " "))
+    default: return tr("Utiliser %@", tool.hasPrefix("mcp__") ? tool.split(separator: "__").dropFirst().joined(separator: " · ") : tool)
     }
   }
 
@@ -702,13 +711,14 @@ public struct Transcript: Equatable, Sendable {
     if tool == "mcp__pilot__set_plan" {
       let items = input["items"]?.array ?? []
       let waves = Set(items.compactMap { $0["wave"]?.number }).count
-      return "\(items.count) ticket\(items.count > 1 ? "s" : "") en \(waves) vague\(waves > 1 ? "s" : "")"
+      let tickets = items.count > 1 ? tr("%d tickets", items.count) : tr("%d ticket", items.count)
+      return tr("%@ en %@", tickets, waves > 1 ? tr("%d vagues", waves) : tr("%d vague", waves))
     }
     if tool.hasPrefix("mcp__pilot__") {
       let ids = (input["topic_ids"]?.array ?? []).compactMap(\.number).map { "#\(Int($0))" }
         + [input["topic_id"]?.number].compactMap { $0 }.map { "#\(Int($0))" }
-      let agent = input["agent_id"]?.number.map { "agent \(Int($0))" }
-      let state = input["state"]?.string.map { $0 == "handled" ? "traité" : "passé" }
+      let agent = input["agent_id"]?.number.map { tr("agent %d", Int($0)) }
+      let state = input["state"]?.string.map { $0 == "handled" ? tr("traité") : tr("passé") }
       let words = input["instructions"]?.string ?? input["text"]?.string ?? input["note"]?.string
       return ([ids.joined(separator: " "), agent, state].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         + (words.map { " · " + ($0.split(separator: "\n").first.map(String.init) ?? $0) } ?? ""))

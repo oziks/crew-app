@@ -11,7 +11,7 @@ struct EngineClient: Sendable {
 
   private func config() throws -> Config {
     guard let data = FileManager.default.contents(atPath: configPath) else {
-      throw Failure(errorDescription: "Moteur arrêté : lance engine/service.sh install")
+      throw Failure(errorDescription: tr("Moteur arrêté : lance engine/service.sh install"))
     }
     return try JSONDecoder().decode(Config.self, from: data)
   }
@@ -33,7 +33,7 @@ struct EngineClient: Sendable {
     let status = (res as? HTTPURLResponse)?.statusCode ?? 0
     guard (200..<300).contains(status) else {
       let message = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]
-      throw Failure(errorDescription: message ?? "Moteur : erreur \(status)")
+      throw Failure(errorDescription: message ?? tr("Moteur : erreur %d", status))
     }
     return data
   }

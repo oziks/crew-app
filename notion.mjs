@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { applyConfig } from "./config.mjs";
+import { ui } from "./engine/texts.mjs";
 import { isProgress, notionStatus, parentOf, snapshot } from "./detect.mjs";
 
 const token = () =>
@@ -248,12 +249,13 @@ export const assigneeProp = (properties = {}) => {
 // The user added to a ticket's assignee property, the people already on it kept, then in the local snapshot. Nothing
 // written when they are already on it. The snapshot moves with it, so the poller has nothing to replay.
 export const assignPage = async (db, notion, { pageId, userId }) => {
-  if (!userId) throw new Error("NOTION_USER_ID manquant");
+  if (!userId) throw new Error(ui("NOTION_USER_ID manquant", "NOTION_USER_ID missing"));
   const page = await notion(`pages/${pageId}`);
   const prop = assigneeProp(page.properties);
   if (!prop) {
     const people = Object.entries(page.properties ?? {}).filter(([, p]) => p?.type === "people").map(([n]) => n);
-    throw new Error(people.length ? `propriété d'assignation ambiguë (${people.join(", ")})` : "pas de propriété people sur ce ticket");
+    throw new Error(people.length ? ui(`propriété d'assignation ambiguë (${people.join(", ")})`, `ambiguous assignee property (${people.join(", ")})`)
+      : ui("pas de propriété people sur ce ticket", "no people property on this ticket"));
   }
   const bare = (id) => String(id).replaceAll("-", "");
   const ids = (page.properties[prop].people ?? []).map((p) => p.id);

@@ -3,6 +3,7 @@
 // never learnt, whatever they answer: what cannot be undone or speaks for them (force pushes, pushes to main, merges,
 // deletes, Notion, Slack and mail writes, sudo...). Every rule is theirs to read and forget (Réglages).
 import { OUTWARD, parts, wideDelete } from "./policy.mjs";
+import { ui } from "./texts.mjs";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, scope TEXT NOT NULL DEFAULT 'global',
   text TEXT NOT NULL, rule TEXT, state TEXT NOT NULL DEFAULT 'active', evidence TEXT, created_at TEXT NOT NULL,
@@ -49,9 +50,10 @@ export const covers = (rule, tool, input = {}, { cwd } = {}) => {
   return held.length > 0 && held.every((p) => !NEVER.some((r) => r.test(p)) && prefixOf(p) === rule.prefix);
 };
 
-// A rule the user gives an agent in passing ("lance toujours la stack sur 55001", "ne touche plus au statut Notion"):
-// the line to propose keeping, or null. Questions and long messages are not rules.
-const RULE_WORDS = /\b(toujours|désormais|dorénavant|à chaque fois|à l'avenir|à l’avenir|jamais|always|never)\b|\bne\b[^.?!]{1,40}\bplus\b/i;
+// A rule the user gives an agent in passing, in French or English ("lance toujours la stack sur 55001", "ne touche plus
+// au statut Notion", "from now on run the stack on 55001", "don't touch the Notion status anymore"): the line to
+// propose keeping, or null. Questions and long messages are not rules.
+const RULE_WORDS = /\b(toujours|désormais|dorénavant|à chaque fois|à l'avenir|à l’avenir|jamais|always|never|from now on|every time|each time|going forward|in the future|no longer|any ?more)\b|\bne\b[^.?!]{1,40}\bplus\b/i;
 export const instructionIn = (text) => {
   const t = String(text ?? "").trim();
   if (t.length < 12 || t.length > 300 || t.endsWith("?") || !RULE_WORDS.test(t)) return null;
@@ -100,7 +102,7 @@ export const createMemories = (db) => {
     // The user's "toujours autoriser ici" on a held call: its rule, once (the same rule again is the same memory).
     remember(tool, input, ctx, evidence) {
       const r = ruleFor(tool, input, ctx);
-      if (!r) throw Object.assign(new Error("cette action ne s’apprend pas : elle attendra toujours ton accord"), { status: 400 });
+      if (!r) throw Object.assign(new Error(ui("cette action ne s’apprend pas : elle attendra toujours ton accord", "this action cannot be learned: it will always wait for your approval")), { status: 400 });
       const json = JSON.stringify(r.rule);
       const same = db.prepare("SELECT id FROM memories WHERE state = 'active' AND rule = ?").get(json);
       if (same) return same.id;

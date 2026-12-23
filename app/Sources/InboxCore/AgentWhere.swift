@@ -8,6 +8,70 @@ public struct AgentTurn: Decodable, Equatable, Sendable {
   public init(done: String, running: String, next: String) { self.done = done; self.running = running; self.next = next }
 }
 
+// An agent's state, one piece of information apart from its kind (fix, analyse…): what every list says of it. Unread
+// is not a state: the row's dot says it. Views compare the case, never its words.
+public enum AgentState: Equatable, Sendable {
+  case needsOk, question, working, preparing, finished, failed, paused, ended, open, unknown
+
+  // seen: the last event the user has seen of it; nil when unknown (a finished turn then reads as paused).
+  public static func of(_ a: EngineAgent, seen: Int? = nil) -> AgentState {
+    if !a.pending.isEmpty { return .needsOk }
+    if !a.openProposals.isEmpty && a.status != "working" { return .needsOk }
+    if a.status == "input" {
+      if BallRules.asks(a.suite) { return .question }
+      return a.lastSeq > (seen ?? a.lastSeq) ? .finished : .paused
+    }
+    return of(status: a.status)
+  }
+
+  public static func of(status: String?) -> AgentState {
+    switch status {
+    case "input": return .paused
+    case "failed": return .failed
+    case "working": return .working
+    case "preparing": return .preparing
+    case "ended": return .ended
+    case "open": return .open
+    default: return .unknown
+    }
+  }
+
+  public var label: String {
+    switch self {
+    case .needsOk: return tr("attend ton ok")
+    case .question: return tr("question")
+    case .working: return tr("travaille")
+    case .preparing: return tr("prépare son espace")
+    case .finished: return tr("fini")
+    case .failed: return tr("en erreur")
+    case .paused: return tr("en pause")
+    case .ended: return tr("terminé")
+    case .open: return tr("ouvert")
+    case .unknown: return ""
+    }
+  }
+
+  // The same word as a line's head: « Attend ton ok », « Travaille ».
+  public var head: String { label.prefix(1).uppercased() + label.dropFirst() }
+
+  // Nothing to do on it, nothing moving: drawn a step quieter.
+  public var quiet: Bool { self == .paused || self == .ended || self == .unknown }
+}
+
+// An agent's kind as the user reads it: « discussion » for a free conversation, « pilote », « analyse », « fix ».
+public enum AgentKind {
+  public static func label(_ k: String) -> String {
+    switch k {
+    case "chat": return tr("discussion")
+    case "pilot": return tr("pilote")
+    case "analyse": return tr("analyse")
+    case "tickets": return tr("brouillon")
+    case "assistant": return "Crew"
+    default: return k
+    }
+  }
+}
+
 // Where an agent is, in one calm line, so the user never has to type « tu en es où ? »: a state in a word or two (the
 // bold head) and what it means now (the muted detail), from what the app already holds: its live status, what waits on
 // the user, the CI Crew watches for it, its last turn's Fait / En cours / Suite.
@@ -25,22 +89,22 @@ public struct AgentWhere: Equatable, Sendable {
   public static func of(status: String, pending: Int, proposal: String?, unread: Bool, activity: String?,
                         turn: AgentTurn?, suite: String?, ciPR: Int?) -> AgentWhere {
     let next = turn?.next ?? suite
-    let said = next.map { "Suite : " + $0 }
+    let said = next.map { tr("Suite : %@", $0) }
     switch status {
-    case "ended": return AgentWhere(head: "Terminé", detail: turn.map { "Fait : " + $0.done }, tone: .ended)
-    case "failed": return AgentWhere(head: "En échec", detail: "Son tour s’est arrêté sur une erreur : relance-le ici.", tone: .failed)
-    case "preparing": return AgentWhere(head: "Se prépare", detail: "Son worktree se crée.", tone: .working)
+    case "ended": return AgentWhere(head: AgentState.ended.head, detail: turn.map { tr("Fait : %@", $0.done) }, tone: .ended)
+    case "failed": return AgentWhere(head: AgentState.failed.head, detail: tr("Son tour s’est arrêté sur une erreur : relance-le ici."), tone: .failed)
+    case "preparing": return AgentWhere(head: AgentState.preparing.head, detail: tr("Son worktree se crée."), tone: .working)
     default: break
     }
     if pending > 0 {
-      return AgentWhere(head: "T’attend", detail: pending == 1 ? "Une autorisation à donner." : "\(pending) autorisations à donner.", tone: .waits)
+      return AgentWhere(head: AgentState.needsOk.head, detail: pending == 1 ? tr("Une autorisation à donner.") : tr("%d autorisations à donner.", pending), tone: .waits)
     }
     if status == "working" {
-      return AgentWhere(head: "Travaille", detail: activity ?? turn.map { "Avant : " + $0.done }, tone: .working)
+      return AgentWhere(head: AgentState.working.head, detail: activity ?? turn.map { tr("Avant : %@", $0.done) }, tone: .working)
     }
-    if let proposal { return AgentWhere(head: "Te propose", detail: proposal, tone: .waits) }
-    if let ciPR { return AgentWhere(head: "Attend la CI", detail: "Crew surveille #\(ciPR) et le réveille quand elle finit.", tone: .ci) }
-    return AgentWhere(head: unread ? "A fini" : "Au repos", detail: said ?? turn.map { "Fait : " + $0.done }, tone: unread ? .finished : .rest)
+    if let proposal { return AgentWhere(head: AgentState.needsOk.head, detail: proposal, tone: .waits) }
+    if let ciPR { return AgentWhere(head: tr("Attend la CI"), detail: tr("Crew surveille #%d et le réveille quand elle finit.", ciPR), tone: .ci) }
+    return AgentWhere(head: unread ? AgentState.finished.head : AgentState.paused.head, detail: said ?? turn.map { tr("Fait : %@", $0.done) }, tone: unread ? .finished : .rest)
   }
 }
 
@@ -57,9 +121,9 @@ public struct BranchState: Decodable, Equatable, Sendable {
 
   // The empty « Pull requests » row's second line: why there is no PR yet, in the branch's terms.
   public var noPR: String {
-    guard let name else { return ahead > 0 ? "\(Self.commits(ahead)), sans branche" : "Pas encore de branche" }
-    if !pushed { return ahead > 0 ? "\(name) · \(Self.commits(ahead)) en local" : "\(name) · rien de commité" }
-    return unpushed > 0 ? "\(name) · poussée, \(Self.commits(unpushed)) à pousser" : "\(name) · poussée"
+    guard let name else { return ahead > 0 ? tr("%@, sans branche", Self.commits(ahead)) : tr("Pas encore de branche") }
+    if !pushed { return ahead > 0 ? tr("%@ · %@ en local", name, Self.commits(ahead)) : tr("%@ · rien de commité", name) }
+    return unpushed > 0 ? tr("%@ · poussée, %@ à pousser", name, Self.commits(unpushed)) : tr("%@ · poussée", name)
   }
 
   static func commits(_ n: Int) -> String { n == 1 ? "1 commit" : "\(n) commits" }

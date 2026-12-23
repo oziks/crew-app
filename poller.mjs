@@ -4,6 +4,7 @@ import { claimPoller, releasePoller } from "./lock.mjs";
 import { createNotion, loadEnv, openDb, watchedDbs } from "./notion.mjs";
 import { createPoller } from "./poll.mjs";
 import { createNotifications } from "./engine/notifications.mjs";
+import { ui } from "./engine/texts.mjs";
 
 loadEnv();
 const USER_ID = process.env.NOTION_USER_ID;
@@ -41,7 +42,7 @@ const poll = createPoller({
   squad: process.env.NOTION_SQUAD,
   notify: ({ topicId, title, events, mine }) => {
     const glyphs = [...new Set(events.map((e) => GLYPH[e.kind] ?? "·"))].join("");
-    console.log(`${clock()} ${glyphs} #${topicId} ${title}${mine ? "" : " (pas à toi)"}`);
+    console.log(`${clock()} ${glyphs} #${topicId} ${title}${mine ? "" : ui(" (pas à toi)", " (not yours)")}`);
     for (const e of events) console.log(`        ${e.detail.replaceAll("\n", " ").slice(0, 160)}`);
     if (process.env.NOTION_INBOX_NOTIFY !== "0") {
       notifications.fallback("poller", { topicIds: [topicId], title: `Notion inbox #${topicId}`, body: `${title}\n${events.at(-1).detail}`.slice(0, 200) }).catch(() => {});

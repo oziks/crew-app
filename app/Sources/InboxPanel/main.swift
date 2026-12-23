@@ -1,5 +1,6 @@
 import AppKit
 import Carbon
+import InboxCore
 import InboxUI
 import SwiftUI
 
@@ -141,7 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     panel = Panel()
     panel.delegate = self
-    panel.contentView = NSHostingView(rootView: Root(model: model))
+    panel.contentView = NSHostingView(rootView: LanguageKeyed { Root(model: model) }) // follows the IDE's language
     model.hide = { [weak self] in self?.hide() }
     model.show = { [weak self] in self?.show() }
 
@@ -167,7 +168,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     Appearance.follow() // the look set in the IDE's settings
     if hotKey == nil {
       show()
-      model.flash("Raccourci « \(spec) » indisponible : defaults write local.notion-inbox.panel hotkey …")
+      model.flash(tr("Raccourci « %@ » indisponible : defaults write local.notion-inbox.panel hotkey …", spec))
     } else if CommandLine.arguments.contains("--show") {
       // --show [--query TEXT] [--dark|--light] [--menu]: open at launch, to look at it (screenshots) without pressing
       // the hotkey or changing the system appearance.
@@ -186,6 +187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   func show() {
+    AppLanguage.shared.reload() // the language set in the IDE, had its broadcast been missed
     let mouse = NSEvent.mouseLocation
     let screen = NSScreen.screens.first { $0.frame.contains(mouse) } ?? NSScreen.main
     if let f = screen?.visibleFrame {

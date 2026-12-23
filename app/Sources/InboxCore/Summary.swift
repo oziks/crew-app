@@ -59,7 +59,7 @@ public struct Activity: Identifiable, Equatable {
 
   // The words of InboxUI's RankLook, lowercased, for a headline.
   public static func rankLabel(_ rank: Int) -> String {
-    switch rank { case 5: return "attend"; case 4: return "échec"; case 3: return "travaille"; case 2: return "ouvert"; default: return "en pause" }
+    switch rank { case 5: return AgentState.needsOk.label; case 4: return AgentState.failed.label; case 3: return AgentState.working.label; case 2: return AgentState.open.label; default: return AgentState.paused.label }
   }
 
   // agents: false leaves the agents out (the IDE's ticket tab lists them on their own).
@@ -69,7 +69,7 @@ public struct Activity: Identifiable, Equatable {
     }
     for a in t.agents where agents {
       out.append(Activity(id: "a\(a.id)", date: Clock.parse(a.statusAt) ?? Clock.parse(a.startedAt), kind: "agent",
-                          headline: "Agent \(a.name) · \(rankLabel(a.rank))" + (a.parentName.map { " · piloté par « \($0) »" } ?? ""), agent: a))
+                          headline: tr("Agent %@ · %@", a.name, rankLabel(a.rank)) + (a.parentName.map { tr(" · piloté par « %@ »", $0) } ?? ""), agent: a))
     }
     let sorted = out.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     return limit.map { Array(sorted.prefix($0)) } ?? sorted

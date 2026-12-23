@@ -56,15 +56,15 @@ extension IDEModel {
   func archiveConversation(_ id: Int) {
     guard let a = agent(id), a.status != "ended" else { return }
     let name = conversationTitle(a)
-    if a.status == "working" { fail("Crew répond encore : archive « \(name) » une fois sa réponse finie"); return }
+    if a.status == "working" { fail(tr("Crew répond encore : archive « %@ » une fois sa réponse finie", name)); return }
     let next = assistants.first { $0.id != id }
     Task {
       do {
         try await engine.archiveAssistant(id)
         await refreshAgents()
         if page == .pilot(id) { if let next { open(page: .pilot(next.id)) } else { openAssistant() } }
-        flash("« \(name) » archivée", undo: { [weak self] in self?.reopenConversation(id) })
-      } catch { fail("Archiver « \(name) » a échoué : \(error.localizedDescription)") }
+        flash(tr("« %@ » archivée", name), undo: { [weak self] in self?.reopenConversation(id) })
+      } catch { fail(tr("Archiver « %@ » a échoué : %@", name, error.localizedDescription)) }
     }
   }
 
@@ -76,8 +76,8 @@ extension IDEModel {
         try await engine.reopenAssistant(id)
         await refreshAgents()
         openConversation(id)
-        flash("« \(conversationTitle(a)) » rouverte")
-      } catch { fail("Rouvrir a échoué : \(error.localizedDescription)") }
+        flash(tr("« %@ » rouverte", conversationTitle(a)))
+      } catch { fail(tr("Rouvrir a échoué : %@", error.localizedDescription)) }
     }
   }
 
@@ -88,18 +88,18 @@ extension IDEModel {
     guard !t.isEmpty, t != agent(id).map(conversationTitle) else { return }
     Task {
       do { try await engine.renameAssistant(id, t); await refreshAgents() }
-      catch { fail("Renommer a échoué : \(error.localizedDescription)") }
+      catch { fail(tr("Renommer a échoué : %@", error.localizedDescription)) }
     }
   }
 
   // ⌘K: the conversations' own actions (each conversation is found by its name among the agents).
   var crewHits: [Palette.Hit] {
-    var hits = [Palette.Hit(id: "action:crew:new", target: .action("crew:new"), title: "Nouvelle conversation avec Crew", detail: "Crew", symbol: "square.and.pencil", key: "⇧⌘J")]
+    var hits = [Palette.Hit(id: "action:crew:new", target: .action("crew:new"), title: tr("Nouvelle conversation avec Crew"), detail: "Crew", symbol: "square.and.pencil", key: "⇧⌘J")]
     if case .pilot(let id) = page, let a = agent(id), a.kind == "assistant" {
-      hits.append(Palette.Hit(id: "action:crew:rename", target: .action("crew:rename"), title: "Renommer la conversation", detail: "Crew", symbol: "pencil", key: ""))
+      hits.append(Palette.Hit(id: "action:crew:rename", target: .action("crew:rename"), title: tr("Renommer la conversation"), detail: "Crew", symbol: "pencil", key: ""))
       hits.append(a.status == "ended"
-        ? Palette.Hit(id: "action:crew:reopen", target: .action("crew:reopen"), title: "Rouvrir la conversation", detail: "Crew", symbol: "tray.and.arrow.up", key: "")
-        : Palette.Hit(id: "action:crew:archive", target: .action("crew:archive"), title: "Archiver la conversation", detail: "Crew", symbol: "archivebox", key: "⌘⌫"))
+        ? Palette.Hit(id: "action:crew:reopen", target: .action("crew:reopen"), title: tr("Rouvrir la conversation"), detail: "Crew", symbol: "tray.and.arrow.up", key: "")
+        : Palette.Hit(id: "action:crew:archive", target: .action("crew:archive"), title: tr("Archiver la conversation"), detail: "Crew", symbol: "archivebox", key: "⌘⌫"))
     }
     return hits
   }
@@ -137,7 +137,7 @@ struct ConversationList: View {
             ForEach(Conversations.groups, id: \.self) { g in
               if let items = groups[g] {
                 VStack(alignment: .leading, spacing: 1) {
-                  GroupTitle(text: g)
+                  GroupTitle(text: tr(g))
                   ForEach(items) { a in ConversationRow(model: model, agent: a, active: a.id == current).id(a.id) }
                 }
               }
@@ -147,13 +147,13 @@ struct ConversationList: View {
                 Button { model.showArchived.toggle() } label: {
                   HStack(spacing: 5) {
                     Icon(model.showArchived ? .chevronDown : .chevronRight, size: 12, line: 1.5)
-                    Text("Archivées").font(.system(size: 11.5, weight: .semibold))
+                    Text(tr("Archivées")).font(.system(size: 11.5, weight: .semibold))
                     Text(verbatim: "\(archived.count)").font(.system(size: 11.5))
                   }
                   .foregroundStyle(Ink.faint).padding(.horizontal, 10).padding(.bottom, 3).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help(model.showArchived ? "Replier les conversations archivées" : "Voir les conversations archivées")
+                .help(model.showArchived ? tr("Replier les conversations archivées") : tr("Voir les conversations archivées"))
                 if model.showArchived {
                   ForEach(archived) { a in ConversationRow(model: model, agent: a, active: a.id == current).id(a.id) }
                 }
@@ -186,7 +186,7 @@ struct NewConversationRow: View {
     Button(action: action) {
       HStack(spacing: 8) {
         Icon(.squarePen, size: 15, line: 1.4).foregroundStyle(Ink.muted)
-        Text("Nouvelle conversation").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
+        Text(tr("Nouvelle conversation")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text).lineLimit(1)
         Spacer(minLength: 4)
         Text("⇧⌘J").font(.system(size: 11)).foregroundStyle(Ink.faint)
       }
@@ -197,8 +197,8 @@ struct NewConversationRow: View {
     }
     .buttonStyle(.plain)
     .onHover { hover = $0 }
-    .help("Nouvelle conversation avec Crew  ⇧⌘J")
-    .accessibilityLabel("Nouvelle conversation")
+    .help(tr("Nouvelle conversation avec Crew") + "  ⇧⌘J")
+    .accessibilityLabel(tr("Nouvelle conversation"))
   }
 }
 
@@ -215,7 +215,7 @@ struct ConversationRow: View {
     VStack(alignment: .leading, spacing: 2) {
       if model.renaming == agent.id {
         // One line: ↵ keeps it, Esc leaves the name as it was.
-        TextField("", text: $name, prompt: Text("Nom de la conversation").foregroundColor(Ink.faint))
+        TextField("", text: $name, prompt: Text(tr("Nom de la conversation")).foregroundColor(Ink.faint))
           .textFieldStyle(.plain).font(.system(size: 12.5, weight: .semibold)).foregroundStyle(Ink.bright)
           .padding(.horizontal, 6).padding(.vertical, 3).padding(.horizontal, -6)
           .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Ink.bg).padding(.horizontal, -6))
@@ -230,10 +230,10 @@ struct ConversationRow: View {
           .foregroundStyle(archived ? Ink.faint : active ? Ink.bright : Ink.text).lineLimit(1)
       }
       HStack(spacing: 5) {
-        if agent.status == "working" { LiveDot(color: AgentLook.color("working"), live: true).frame(width: 6); Text("répond…") }
+        if agent.status == "working" { LiveDot(color: AgentLook.color("working"), live: true).frame(width: 6); Text(tr("répond…")) }
         else if cards > 0 && !archived {
           Circle().fill(Ink.blue).frame(width: 6, height: 6)
-          Text(cards == 1 ? "1 à décider" : "\(cards) à décider").foregroundStyle(Ink.blueLight)
+          Text(cards == 1 ? tr("1 à décider") : tr("%d à décider", cards)).foregroundStyle(Ink.blueLight)
         }
         Text(Conversations.when(agent.lastDate ?? agent.startedDate)).monospacedDigit()
       }
@@ -248,9 +248,9 @@ struct ConversationRow: View {
     .onTapGesture { if model.renaming != agent.id { model.openConversation(agent.id) } }
     .help(model.conversationTitle(agent))
     .contextMenu {
-      Button("Renommer") { model.renaming = agent.id }
-      if archived { Button("Rouvrir") { model.reopenConversation(agent.id) } }
-      else { Button("Archiver  ⌘⌫") { model.archiveConversation(agent.id) } }
+      Button(tr("Renommer")) { model.renaming = agent.id }
+      if archived { Button(tr("Rouvrir")) { model.reopenConversation(agent.id) } }
+      else { Button(tr("Archiver") + "  ⌘⌫") { model.archiveConversation(agent.id) } }
     }
   }
 }
@@ -265,8 +265,8 @@ struct ConversationBand: View {
   var body: some View {
     if let band = Conversations.band(archived: agent.status == "ended", last: agent.lastDate, written: model.written(agent), tokens: agent.contextTokens) {
       CalmBand(icon: icon(band), head: head(band), line: line(band)) {
-        if band == .archived { GhostButton(title: "Rouvrir", key: "") { model.reopenConversation(agent.id) } }
-        else { GhostButton(title: "Repartir à neuf", key: "⇧⌘J") { model.newAssistant() } }
+        if band == .archived { GhostButton(title: tr("Rouvrir"), key: "") { model.reopenConversation(agent.id) } }
+        else { GhostButton(title: tr("Repartir à neuf"), key: "⇧⌘J") { model.newAssistant() } }
       }
     }
   }
@@ -274,13 +274,13 @@ struct ConversationBand: View {
     switch b { case .archived: .archive; case .newDay: .sun; case .long: .messagesSquare }
   }
   func head(_ b: Conversations.Band) -> String {
-    switch b { case .archived: "Archivée. "; case .newDay: "Nouvelle journée. "; case .long: "Conversation longue. " }
+    switch b { case .archived: tr("Archivée. "); case .newDay: tr("Nouvelle journée. "); case .long: tr("Conversation longue. ") }
   }
   func line(_ b: Conversations.Band) -> String {
     switch b {
-    case .archived: return "Écrire ici la rouvre, avec son contexte."
-    case .newDay: return "Ton récap partira avec ton prochain message, le contexte reste."
-    case .long(let k): return "Environ \(k) k tokens de contexte : une nouvelle repart plus nette."
+    case .archived: return tr("Écrire ici la rouvre, avec son contexte.")
+    case .newDay: return tr("Ton récap partira avec ton prochain message, le contexte reste.")
+    case .long(let k): return tr("Environ %d k tokens de contexte : une nouvelle repart plus nette.", k)
     }
   }
 }
@@ -319,13 +319,13 @@ struct AgentBand: View {
     if let band = Conversations.agentBand(kind: agent.kind, status: agent.status, tokens: agent.contextTokens, prs: prs) {
       switch band {
       case .long(let k):
-        CalmBand(icon: .messagesSquare, head: "Session longue. ", line: "Environ \(k) k tokens de contexte : un agent neuf reprend avec un résumé.") {
-          GhostButton(title: "Repartir à neuf", key: "") { model.freshAgent(agent.id) }
+        CalmBand(icon: .messagesSquare, head: tr("Session longue. "), line: tr("Environ %d k tokens de contexte : un agent neuf reprend avec un résumé.", k)) {
+          GhostButton(title: tr("Repartir à neuf"), key: "") { model.freshAgent(agent.id) }
             .disabled(agent.status == "working")
-            .help(agent.status == "working" ? "Une fois son tour fini" : "Un nouvel agent sur ce ticket, dans le même worktree, avec un résumé de cette session")
+            .help(agent.status == "working" ? tr("Une fois son tour fini") : tr("Un nouvel agent sur ce ticket, dans le même worktree, avec un résumé de cette session"))
         }
       case .ciWatched(let n):
-        CalmBand(icon: .gitPullRequest, head: "CI en cours. ", line: "Crew surveille #\(n) et réveille l’agent quand elle finit ou qu’une review arrive.") { EmptyView() }
+        CalmBand(icon: .gitPullRequest, head: tr("CI en cours. "), line: tr("Crew surveille #%d et réveille l’agent quand elle finit ou qu’une review arrive.", n)) { EmptyView() }
       }
     } else if ["fix", "chat", "analyse"].contains(agent.kind), !["ended", "preparing", "working"].contains(agent.status) {
       // Else where it is, so the user never asks « tu en es où ? »: its state, its Suite or the card it waits on. Not while

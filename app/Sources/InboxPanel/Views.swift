@@ -53,14 +53,14 @@ struct PanelView: View {
   private var search: some View {
     HStack(spacing: 14) {
       Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .medium)).foregroundStyle(Ink.muted)
-      TextField("", text: $model.query, prompt: Text("Chercher, ou filtrer : agent:  notion:  pr:  is:").foregroundColor(Ink.faint))
+      TextField("", text: $model.query, prompt: Text(tr("Chercher, ou filtrer : agent:  notion:  pr:  is:")).foregroundColor(Ink.faint))
         .textFieldStyle(.plain)
         .font(.system(size: 18))
         .foregroundStyle(Ink.bright)
         .focused($searchFocused)
         .onChange(of: model.query) { model.queryChanged() }
       if model.query.isEmpty {
-        HStack(spacing: 6) { Kbd("⇥"); Text("combinaisons").font(.system(size: 11.5)).foregroundStyle(Ink.faint) }
+        HStack(spacing: 6) { Kbd("⇥"); Text(tr("combinaisons")).font(.system(size: 11.5)).foregroundStyle(Ink.faint) }
           .transition(.opacity)
       }
       if !model.query.isEmpty {
@@ -109,12 +109,12 @@ struct PanelView: View {
       if terms.isEmpty {
         Button { model.newTicket() } label: {
           HStack(spacing: 6) {
-            Text("Nouveau ticket").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
+            Text(tr("Nouveau ticket")).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
             Kbd("⌘N")
           }
         }
         .buttonStyle(.plain)
-        .help("Un titre crée le ticket dans Notion ; un texte collé est découpé en tickets par un agent")
+        .help(tr("Un titre crée le ticket dans Notion ; un texte collé est découpé en tickets par un agent"))
         .padding(.trailing, 8)
         HStack(spacing: 5) { Kbd("⌘1"); Text("…").foregroundStyle(Ink.faint); Kbd("⌘5") }
       } else {
@@ -129,12 +129,12 @@ struct PanelView: View {
         if model.queueable > 0 {
           Button { model.pilot() } label: {
             HStack(spacing: 6) {
-              Text(verbatim: "Dépiler \(model.queueable)").font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.blueLight)
+              Text(tr("Dépiler %d", model.queueable)).font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.blueLight)
               Kbd("⇧⌘D")
             }
           }
           .buttonStyle(.plain)
-          .help("Un pilote dans l’IDE traite ces tickets un par un, avec un agent par ticket")
+          .help(tr("Un pilote dans l’IDE traite ces tickets un par un, avec un agent par ticket"))
         }
       }
     }
@@ -196,9 +196,9 @@ struct TopicList: View {
           if model.flat.isEmpty && !model.query.isEmpty {
             VStack(spacing: 6) {
               Image(systemName: "magnifyingglass").font(.system(size: 20)).foregroundStyle(Ink.faint)
-              Text("Aucun ticket ne correspond").font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.soft)
-              Text(model.search.terms.isEmpty ? "Cherche un titre, un id ou un numéro de PR."
-                   : "Retire un filtre, ou ⇥ sur un champ vide pour les combinaisons.")
+              Text(tr("Aucun ticket ne correspond")).font(.system(size: 13, weight: .medium)).foregroundStyle(Ink.soft)
+              Text(model.search.terms.isEmpty ? tr("Cherche un titre, un id ou un numéro de PR.")
+                   : tr("Retire un filtre, ou ⇥ sur un champ vide pour les combinaisons."))
                 .font(.system(size: 12)).foregroundStyle(Ink.muted)
             }
             .frame(maxWidth: .infinity).padding(.top, 60)
@@ -227,7 +227,7 @@ struct TopicList: View {
       Spacer()
       if sec.id == "ball-\(Ball.me.rawValue)" && sec.items.contains(where: \.unread) {
         Button { model.perform(key: "⇧⌘R") } label: {
-          HStack(spacing: 6) { Text("Tout lu").font(.system(size: 11.5, weight: .medium)); Kbd("⇧⌘R") }
+          HStack(spacing: 6) { Text(tr("Tout lu")).font(.system(size: 11.5, weight: .medium)); Kbd("⇧⌘R") }
             .foregroundStyle(Ink.muted).padding(.horizontal, 6).frame(height: 22)
         }
         .buttonStyle(HoverButtonStyle(radius: 6))
@@ -301,8 +301,8 @@ struct EmptyState: View {
   var body: some View {
     VStack(spacing: 10) {
       Image(systemName: "checkmark.seal").font(.system(size: 30, weight: .light)).foregroundStyle(Ink.green)
-      Text("Inbox à zéro").font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
-      Text("Rien ne t’attend. Le poller veille.").font(.system(size: 12.5)).foregroundStyle(Ink.muted)
+      Text(tr("Inbox à zéro")).font(.system(size: 15, weight: .semibold)).foregroundStyle(Ink.bright)
+      Text(tr("Rien ne t’attend. Le poller veille.")).font(.system(size: 12.5)).foregroundStyle(Ink.muted)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
@@ -339,11 +339,11 @@ struct DetailView: View {
         Text(verbatim: "#\(topic.id)").font(.mono(12)).foregroundStyle(Ink.muted)
         if let tag = topic.tag { TagChip(tag: tag) }
         if let parent = topic.parent {
-          Text(verbatim: "↳ \(parent)").font(.system(size: 12)).foregroundStyle(Ink.muted).lineLimit(1).help("Ticket parent : \(parent)")
+          Text(verbatim: "↳ \(parent)").font(.system(size: 12)).foregroundStyle(Ink.muted).lineLimit(1).help(tr("Ticket parent : %@", parent))
         }
         if let by = topic.by, !by.isEmpty {
-          Text(verbatim: "par \(by.joined(separator: ", "))").font(.system(size: 12)).foregroundStyle(Ink.muted).lineLimit(1)
-            .help("Sur le ticket : \((topic.people ?? by).joined(separator: ", "))")
+          Text(tr("par %@", by.joined(separator: ", "))).font(.system(size: 12)).foregroundStyle(Ink.muted).lineLimit(1)
+            .help(tr("Sur le ticket : %@", (topic.people ?? by).joined(separator: ", ")))
         }
         Spacer()
         Button { model.perform(key: "⌘O") } label: {
@@ -372,25 +372,25 @@ struct DetailView: View {
         }
         Text(stateLabel).font(.system(size: 12)).foregroundStyle(Ink.muted)
         Text("·").foregroundStyle(Ink.faint)
-        Text("il y a \(Clock.age(topic.minutes))").font(.system(size: 12)).foregroundStyle(Ink.muted)
-        if topic.muted { Text("· auteur en sourdine").font(.system(size: 12)).foregroundStyle(Ink.muted) }
+        Text(Clock.relative(topic.minutes)).font(.system(size: 12)).foregroundStyle(Ink.muted)
+        if topic.muted { Text(tr("· auteur en sourdine")).font(.system(size: 12)).foregroundStyle(Ink.muted) }
       }
     }
   }
 
   private var stateLabel: String {
     switch topic.state {
-    case "doing": return "En cours"
-    case "done": return "Terminé"
-    case "ignored": return "Ignoré"
-    default: return "À faire"
+    case "doing": return tr("En cours")
+    case "done": return tr("Terminé")
+    case "ignored": return tr("Ignoré")
+    default: return tr("À faire")
     }
   }
 
   private var activity: some View {
     let items = model.activity(topic)
     return VStack(alignment: .leading, spacing: 10) {
-      Text("Activité").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.soft)
+      Text(tr("Activité")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.soft)
       VStack(alignment: .leading, spacing: 0) {
         ForEach(Array(items.enumerated()), id: \.element.id) { i, a in
           ActivityRow(item: a, last: i == items.count - 1) {
@@ -403,7 +403,7 @@ struct DetailView: View {
 
   private var prs: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text("Pull requests").font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.soft)
+      Text(tr("Pull requests")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.soft)
       ForEach(topic.prs, id: \.self) { pr in
         PRRow(pr: pr) { model.openURL(pr.url) }
       }
@@ -474,7 +474,7 @@ struct ActionBar: View {
         .buttonStyle(HoverButtonStyle(radius: 7))
         Rectangle().fill(Ink.line).frame(width: 1, height: 16)
         Button { model.toggleMenu() } label: {
-          HStack(spacing: 8) { Text("Actions").font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text); Kbd("⌘K") }
+          HStack(spacing: 8) { Text(tr("Actions")).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Ink.text); Kbd("⌘K") }
             .padding(.horizontal, 10).frame(height: 30)
         }
         .buttonStyle(HoverButtonStyle(radius: 7))
@@ -492,9 +492,9 @@ struct ActionBar: View {
     } else if let err = model.loadError {
       line(Ink.red, err, Ink.red)
     } else if let m = model.pollMinutes, m >= 3 {
-      line(Ink.amber, "Poller arrêté depuis \(Clock.age(m)) : ./service.sh status", Ink.amber)
+      line(Ink.amber, tr("Poller arrêté depuis %@ : ./service.sh status", Clock.age(m)), Ink.amber)
     } else {
-      line(Ink.green, "À jour · \(model.hotkeyLabel.trimmingCharacters(in: .whitespaces)) pour revenir", Ink.muted)
+      line(Ink.green, tr("À jour · %@ pour revenir", model.hotkeyLabel.trimmingCharacters(in: .whitespaces)), Ink.muted)
     }
   }
 
@@ -515,7 +515,7 @@ struct Palette: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 8) {
         Image(systemName: "command").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
-        TextField("", text: $model.menuQuery, prompt: Text("Filtrer les actions…").foregroundColor(Ink.faint))
+        TextField("", text: $model.menuQuery, prompt: Text(tr("Filtrer les actions…")).foregroundColor(Ink.faint))
           .textFieldStyle(.plain).font(.system(size: 13)).foregroundStyle(Ink.bright)
           .focused($focused)
           .onChange(of: model.menuQuery) { model.menuIndex = 0 }
@@ -527,7 +527,7 @@ struct Palette: View {
         VStack(alignment: .leading, spacing: 1) {
           ForEach(Array(actions.enumerated()), id: \.element.id) { i, a in
             if i == 0 || actions[i - 1].group != a.group {
-              Text(a.group).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
+              Text(tr(a.group)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
                 .padding(.horizontal, 8).padding(.top, i == 0 ? 4 : 10).padding(.bottom, 4)
             }
             Button(action: a.perform) {
@@ -546,7 +546,7 @@ struct Palette: View {
             .onHover { if $0 { model.menuIndex = i } }
           }
           if actions.isEmpty {
-            Text("Aucune action").font(.system(size: 12.5)).foregroundStyle(Ink.muted).padding(12)
+            Text(tr("Aucune action")).font(.system(size: 12.5)).foregroundStyle(Ink.muted).padding(12)
           }
         }
         .padding(6)
@@ -586,7 +586,7 @@ struct SuggestionList: View {
   var body: some View {
     let items = model.suggestions
     VStack(alignment: .leading, spacing: 1) {
-      Text(model.presetsOpen ? "Combinaisons" : "Filtres").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
+      Text(model.presetsOpen ? tr("Combinaisons") : tr("Filtres")).font(.system(size: 11, weight: .semibold)).foregroundStyle(Ink.faint)
         .padding(.horizontal, 8).padding(.top, 4).padding(.bottom, 4)
       ForEach(Array(items.enumerated()), id: \.element.id) { i, s in
         Button { model.accept(s) } label: {
@@ -609,9 +609,9 @@ struct SuggestionList: View {
         .onHover { if $0 { model.suggestIndex = i } }
       }
       HStack(spacing: 6) {
-        Kbd("⇥"); Text("compléter").foregroundStyle(Ink.faint)
-        Kbd("↑↓"); Text("choisir").foregroundStyle(Ink.faint)
-        Kbd("esc"); Text("fermer").foregroundStyle(Ink.faint)
+        Kbd("⇥"); Text(tr("compléter")).foregroundStyle(Ink.faint)
+        Kbd("↑↓"); Text(tr("choisir")).foregroundStyle(Ink.faint)
+        Kbd("esc"); Text(tr("fermer")).foregroundStyle(Ink.faint)
       }
       .font(.system(size: 11)).padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 2)
     }

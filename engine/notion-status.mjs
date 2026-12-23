@@ -5,6 +5,7 @@
 // Crew's other Notion write lives here too: the user assigned to a ticket, from an assistant card they applied.
 import { adopt } from "../new.mjs";
 import { assignPage, setPageStatus } from "../notion.mjs";
+import { ui } from "./texts.mjs";
 
 export const ROLES = ["doing", "review", "next_deploy"];
 
@@ -91,10 +92,14 @@ export const parseSchema = (id, j) => {
 // Notion's refusals, said as what the user can do about them: the inbox's integration, not their account, reads and writes.
 export const accessError = (message) => {
   const m = String(message ?? "");
-  if (/: 403 .*restricted_resource/.test(m)) return "l'intégration Notion de l'inbox ne peut pas modifier cette page : coche « Update content » dans ses Capabilities (notion.so/profile/integrations)";
-  if (/: 404 .*object_not_found/.test(m)) return "l'intégration Notion de l'inbox ne voit pas cette page : partage sa base avec elle (••• › Connections)";
+  if (/: 403 .*restricted_resource/.test(m)) return ui("l'intégration Notion de l'inbox ne peut pas modifier cette page : coche « Update content » dans ses Capabilities (notion.so/profile/integrations)",
+    "the inbox's Notion integration cannot edit this page: check “Update content” in its Capabilities (notion.so/profile/integrations)");
+  if (/: 404 .*object_not_found/.test(m)) return ui("l'intégration Notion de l'inbox ne voit pas cette page : partage sa base avec elle (••• › Connections)",
+    "the inbox's Notion integration cannot see this page: share its database with it (••• › Connections)");
   return m;
 };
+
+const noPage = () => ui("un pilote n'a pas de page Notion", "a pilot has no Notion page");
 
 const DAY = 24 * 3600_000;
 // Bumped when parseSchema's choice changes: a schema cached by an older one is read again.
@@ -148,7 +153,7 @@ export const createStatuses = ({ db, notion, watched = () => [], now = () => Dat
       const v = roles[r];
       if (v == null) delete next[r]; // back to the guess
       else if (v === "" || names.has(v)) next[r] = v;
-      else throw Object.assign(new Error(`« ${v} » n'est pas un statut de ${s.title}`), { status: 400 });
+      else throw Object.assign(new Error(ui(`« ${v} » n'est pas un statut de ${s.title}`, `“${v}” is not a status of ${s.title}`)), { status: 400 });
     }
     put(`notion.roles.${s.id}`, JSON.stringify(next));
     return withRoles(s);
@@ -158,12 +163,12 @@ export const createStatuses = ({ db, notion, watched = () => [], now = () => Dat
   const ticket = async (topicId) => {
     const t = db.prepare("SELECT page_id FROM topics WHERE id = ?").get(topicId);
     if (!t) throw Object.assign(new Error(`no topic ${topicId}`), { status: 404 });
-    if (t.page_id.startsWith("pilot:")) throw Object.assign(new Error("un pilote n'a pas de page Notion"), { status: 400 });
+    if (t.page_id.startsWith("pilot:")) throw Object.assign(new Error(noPage()), { status: 400 });
     const page = await notion(`pages/${t.page_id}`);
     const dbId = page.parent?.database_id;
-    if (!dbId) throw new Error("ce ticket n'est pas dans une base Notion");
+    if (!dbId) throw new Error(ui("ce ticket n'est pas dans une base Notion", "this ticket is not in a Notion database"));
     const s = withRoles(await schema(dbId));
-    if (!s.prop) throw new Error(`${s.title} n'a pas de propriété statut`);
+    if (!s.prop) throw new Error(ui(`${s.title} n'a pas de propriété statut`, `${s.title} has no status property`));
     const p = page.properties?.[s.prop];
     return { pageId: t.page_id, schema: s, current: p?.[p?.type]?.name ?? null };
   };
@@ -181,10 +186,10 @@ export const createStatuses = ({ db, notion, watched = () => [], now = () => Dat
   // The write: name must be one of the database's statuses; with a role, refused when Notion already went past it.
   const write = async (topicId, name, role = null) => {
     const t = await ticket(topicId);
-    if (!t.schema.options.some((o) => o.name === name)) throw new Error(`« ${name} » n'est pas un statut de ${t.schema.title}`);
+    if (!t.schema.options.some((o) => o.name === name)) throw new Error(ui(`« ${name} » n'est pas un statut de ${t.schema.title}`, `“${name}” is not a status of ${t.schema.title}`));
     if (t.current === name) return { status: name, changed: false };
     if (role && ROLES.includes(role) && !forward(t.current, role, t.schema)) {
-      throw new Error(`déjà en « ${t.current} » dans Notion : statut laissé tel quel`);
+      throw new Error(ui(`déjà en « ${t.current} » dans Notion : statut laissé tel quel`, `already “${t.current}” in Notion: status left as is`));
     }
     await setPageStatus(db, notion, { pageId: t.pageId, prop: t.schema.prop, type: t.schema.type, name });
     return { status: name, changed: true, from: t.current };
@@ -197,7 +202,7 @@ export const createStatuses = ({ db, notion, watched = () => [], now = () => Dat
       const id = topicId || (await adopt({ db, notion, url })).id;
       const t = db.prepare("SELECT page_id, title FROM topics WHERE id = ?").get(id);
       if (!t) throw Object.assign(new Error(`no topic ${id}`), { status: 404 });
-      if (t.page_id.startsWith("pilot:")) throw Object.assign(new Error("un pilote n'a pas de page Notion"), { status: 400 });
+      if (t.page_id.startsWith("pilot:")) throw Object.assign(new Error(noPage()), { status: 400 });
       return { topic_id: id, title: t.title, ...(await assignPage(db, notion, { pageId: t.page_id, userId })) };
     } catch (e) {
       throw Object.assign(new Error(accessError(e.message)), { status: e.status });

@@ -11,6 +11,7 @@ import { basename, dirname, join, relative } from "node:path";
 import { promisify } from "node:util";
 import { settings } from "./reminders.mjs";
 import { worktreePath } from "./worktree.mjs";
+import { ui } from "./texts.mjs";
 
 const run = promisify(execFile);
 const git = async (cwd, ...args) => (await run("git", ["-C", cwd, ...args], { maxBuffer: 4 << 20 })).stdout.trim();
@@ -40,10 +41,11 @@ export const due = (db, { now = Date.now(), days = TTL_DAYS } = {}) => {
 // Why a worktree must stay: its changed files, or commits HEAD has that no remote branch has. Null: nothing to lose.
 // merged: the ticket's PRs are all closed and one merged; its squashed branch, deleted on GitHub, holds nothing more.
 export const held = async (dir, { merged = false } = {}) => {
-  if (await git(dir, "status", "--porcelain")) return "fichiers modifiés";
+  if (await git(dir, "status", "--porcelain")) return ui("fichiers modifiés", "modified files");
   if (merged) return null;
   const ahead = Number(await git(dir, "rev-list", "--count", "HEAD", "--not", "--remotes"));
-  return ahead ? `${ahead} commit${ahead > 1 ? "s" : ""} non poussé${ahead > 1 ? "s" : ""}` : null;
+  const s = ahead > 1 ? "s" : "";
+  return ahead ? ui(`${ahead} commit${s} non poussé${s}`, `${ahead} unpushed commit${s}`) : null;
 };
 
 // One pass. dry: only lists. worktrees: where ticket-<id> live; browser: where agent-<id> live.

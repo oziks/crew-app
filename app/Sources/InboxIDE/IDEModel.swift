@@ -114,13 +114,13 @@ final class IDEModel {
       return list.isEmpty ? nil : Section(id: id, title: title, rows: list)
     }
     return [
-      take("Agents qui t’attendent", "waiting", rows.filter { ["input", "failed"].contains($0.badge?.status) }),
-      take("Au travail", "working", rows.filter { $0.badge?.status == "working" }),
-      take("À toi", "you", rows.filter { $0.topic.section == "you" }),
-      take("En cours", "doing", rows.filter { $0.topic.section == "doing" }),
-      take("À faire", "todo", rows.filter { $0.topic.section == "todo" }),
-      take("Plus tard", "later", rows.filter { $0.topic.section == "later" }),
-      take("Fermés", "closed", rows.filter { $0.topic.closed }),
+      take(tr("Agents qui t’attendent"), "waiting", rows.filter { ["input", "failed"].contains($0.badge?.status) }),
+      take(tr("Au travail"), "working", rows.filter { $0.badge?.status == "working" }),
+      take(tr("À toi"), "you", rows.filter { $0.topic.section == "you" }),
+      take(tr("En cours"), "doing", rows.filter { $0.topic.section == "doing" }),
+      take(tr("À faire"), "todo", rows.filter { $0.topic.section == "todo" }),
+      take(tr("Plus tard"), "later", rows.filter { $0.topic.section == "later" }),
+      take(tr("Fermés"), "closed", rows.filter { $0.topic.closed }),
     ].compactMap { $0 }
   }
 
@@ -168,7 +168,7 @@ final class IDEModel {
       topics = feed.topics
       if selectedTopic == nil { selectedTopic = flat.first?.topic.id }
     } else {
-      flash("Inbox illisible (ticket-action.sh json)")
+      flash(tr("Inbox illisible (ticket-action.sh json)"))
     }
   }
 
@@ -393,15 +393,15 @@ final class IDEModel {
   // "by:sacha is:open" → "Retours de Sacha"; any other search names the queue after itself.
   static func pilotName(_ query: String) -> String {
     let q = SearchQuery.parse(query)
-    if let by = q.terms.first(where: { $0.key == "by" && !$0.negated })?.values.first { return "Retours de \(by.capitalized)" }
-    if let who = q.terms.first(where: { $0.key == "people" && !$0.negated })?.values.first { return "Tickets de \(who.capitalized)" }
-    return "File : \(query.trimmingCharacters(in: .whitespaces))"
+    if let by = q.terms.first(where: { $0.key == "by" && !$0.negated })?.values.first { return tr("Retours de %@", by.capitalized) }
+    if let who = q.terms.first(where: { $0.key == "people" && !$0.negated })?.values.first { return tr("Tickets de %@", who.capitalized) }
+    return tr("File : %@", query.trimmingCharacters(in: .whitespaces))
   }
 
   func openPilotSheet() {
     let ids = queueable
     guard !query.trimmingCharacters(in: .whitespaces).isEmpty, !ids.isEmpty else {
-      flash("Filtre d’abord les tickets à dépiler (ex. by:sacha is:open)"); return
+      flash(tr("Filtre d’abord les tickets à dépiler (ex. by:sacha is:open)")); return
     }
     pilotDraft = PilotDraft(name: Self.pilotName(query), query: query.trimmingCharacters(in: .whitespaces), topics: ids)
   }
@@ -409,7 +409,7 @@ final class IDEModel {
   func launchPilot() {
     guard let d = pilotDraft, !d.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
     pilotDraft = nil
-    flash("Lancement du pilote « \(d.name) »…")
+    flash(tr("Lancement du pilote « %@ »…", d.name))
     Task {
       do {
         let id = try await engine.startPilot(topics: d.topics, text: d.text, name: d.name, query: d.query)
@@ -429,7 +429,7 @@ final class IDEModel {
 
   // A ticket of the queue: the ticket, with its child's tab when it has one.
   func openQueued(_ item: PilotItem) {
-    guard let t = topics.first(where: { $0.id == item.topicId }) else { flash("#\(item.topicId) n’est plus dans l’inbox"); return }
+    guard let t = topics.first(where: { $0.id == item.topicId }) else { flash(tr("#%d n’est plus dans l’inbox", item.topicId)); return }
     query = ""
     open(page: .ticket(t.id), after: page) // a tab beside its pilot
     if let child = item.childId { show(child) } else { showTicket() }
@@ -528,7 +528,7 @@ final class IDEModel {
 
   // A Rex agent continues here: its conversation comes along, and the engine runs it from now on.
   func adopt(_ rexAgent: Int) {
-    flash("Reprise de l’agent dans l’IDE…")
+    flash(tr("Reprise de l’agent dans l’IDE…"))
     Task {
       do {
         let id = try await engine.adopt(rexAgent)
@@ -614,24 +614,24 @@ final class IDEModel {
     guard !text.isEmpty else { return }
     if NewTicket.isDraft(text) {
       ticketDraft = nil
-      flash("L’agent découpe ton texte en tickets…")
+      flash(tr("L’agent découpe ton texte en tickets…"))
       Task {
         do { let id = try await engine.draftTickets(text); await refreshAgents(); focusPilot(id) }
         catch { flash(error.localizedDescription) }
       }
       return
     }
-    guard let base = d.base else { flash("Choisis une base"); return }
+    guard let base = d.base else { flash(tr("Choisis une base")); return }
     UserDefaults.standard.set(base, forKey: Self.lastBase)
     ticketDraft = nil
-    flash("Création du ticket…")
+    flash(tr("Création du ticket…"))
     Task {
       do {
         let r = try await engine.createTicket(base: base, title: text)
         await refreshFeed()
         query = ""
         if let t = topics.first(where: { $0.id == r.topicId }) { focus(t) }
-        flash(r.existed ? "Déjà dans l’inbox : #\(r.topicId)" : "#\(r.topicId) créé dans Notion")
+        flash(r.existed ? tr("Déjà dans l’inbox : #%d", r.topicId) : tr("#%d créé dans Notion", r.topicId))
       } catch { flash(error.localizedDescription) }
     }
   }
@@ -728,7 +728,7 @@ final class IDEModel {
     if mods == .command, e.keyCode == 51 {
       let typing = (NSApp.keyWindow?.firstResponder as? NSTextView).map { !$0.isFieldEditor } ?? false
       guard query.isEmpty, !typing, let t = target, !t.closed else { return false }
-      change("ignored", "→ Ignoré")
+      change("ignored", tr("→ Ignoré"))
       return true
     }
     // A text view with the keyboard (the composer) keeps its keys; the search field is a field editor and does not.
@@ -808,7 +808,7 @@ final class IDEModel {
     Task {
       if !topics.contains(where: { $0.id == id }) { await refreshFeed() }
       if agents.isEmpty { await refreshAgents() }
-      guard let t = topics.first(where: { $0.id == id }) else { flash("#\(id) n’est pas dans l’inbox"); return }
+      guard let t = topics.first(where: { $0.id == id }) else { flash(tr("#%d n’est pas dans l’inbox", id)); return }
       query = ""
       focus(t)
       // A pilot's ticket, from the panel: its pilot's page, whatever was asked.
@@ -847,7 +847,7 @@ final class IDEModel {
 
   func seenAll() {
     let n = topics.filter { $0.unread && !$0.closed }.count
-    flash("\(n) ticket\(n > 1 ? "s" : "") marqué\(n > 1 ? "s" : "") lu\(n > 1 ? "s" : "")")
+    flash(n > 1 ? tr("%d tickets marqués lus", n) : tr("%d ticket marqué lu", n))
     Task { _ = await runner.script(["seen-all"]); await refreshFeed() }
   }
 
@@ -860,10 +860,10 @@ final class IDEModel {
       if NextStep.answers(t, agent: id), let a = askingAgent(of: t.id) { id = a.id }
       if agents.contains(where: { $0.id == id }) { Task { await open(id); focusComposer += 1 } }
       else { adopt(id) }
-    case .done: change("done", "→ Terminé")
+    case .done: change("done", tr("→ Terminé"))
     case .openNotion: openNotion()
     case .analyse: start("analyse")
-    case .reopen: change("triaged", "rouvert → À faire")
+    case .reopen: change("triaged", tr("rouvert → À faire"))
     }
     _ = t
   }
@@ -895,27 +895,24 @@ final class IDEModel {
   // ⇧⌘L: one line, the when anywhere in it ("demain 10h …", "en prod : …"); the line it had, to change it.
   func openRemind() {
     guard let t = topic else { return }
-    let line = t.reminder.map { r in
-      r.kind == "wait" ? "j’attends \(r.text), relance \(r.when())" : (r.kind == "prod" ? "en prod" : r.when()) + (r.text.isEmpty ? "" : " : " + r.text)
-    } ?? ""
-    remindDraft = RemindDraft(topic: t.id, line: line)
+    remindDraft = RemindDraft(topic: t.id, line: t.reminder.map { ReminderText.line($0) } ?? "")
   }
 
   // "J'attends quelqu'un…": the same line as a reminder, started with "j'attends " (ReminderText reads who and when).
   func openWait() {
     guard let t = topic else { return }
     if t.reminder?.kind == "wait" { openRemind(); return }
-    remindDraft = RemindDraft(topic: t.id, line: "j’attends ")
+    remindDraft = RemindDraft(topic: t.id, line: tr("j’attends "))
   }
 
   func confirmRemind() {
     guard let d = remindDraft else { return }
-    guard let r = d.parsed else { flash("Quand ? ex. « demain 10h », « lundi », « en prod »"); return }
+    guard let r = d.parsed else { flash(tr("Quand ? ex. « demain 10h », « lundi », « en prod »")); return }
     remindDraft = nil
     Task {
       do {
         try await engine.setReminder(d.topic, kind: r.kind, dueAt: r.due, text: r.text)
-        flash("#\(d.topic) · " + r.preview())
+        flash(tr("#%d · %@", d.topic, r.preview()))
         await refreshFeed()
       } catch { flash(error.localizedDescription) }
     }
@@ -924,7 +921,7 @@ final class IDEModel {
   func clearReminder() {
     guard let t = topic else { return }
     Task {
-      do { try await engine.clearReminder(t.id); flash("Rappel retiré"); await refreshFeed() } catch { flash(error.localizedDescription) }
+      do { try await engine.clearReminder(t.id); flash(tr("Rappel retiré")); await refreshFeed() } catch { flash(error.localizedDescription) }
     }
   }
 
@@ -937,7 +934,7 @@ final class IDEModel {
   }
 
   func startNow(_ kind: String, on t: Topic) {
-    flash(kind == "fix" ? "Lancement du fix #\(t.id)…" : kind == "chat" ? "Agent libre sur #\(t.id)…" : "Lancement de l’analyse #\(t.id)…")
+    flash(kind == "fix" ? tr("Lancement du fix #%d…", t.id) : kind == "chat" ? tr("Discussion sur #%d…", t.id) : tr("Lancement de l’analyse #%d…", t.id))
     Task {
       do {
         let id = try await engine.start(topic: t.id, kind: kind)
@@ -951,7 +948,7 @@ final class IDEModel {
 
   func send(_ id: Int) {
     // Its worktree is not made yet: the message stays in the field, sent by the user once it is.
-    if agent(id)?.status == "preparing" { flash("Espace de travail en préparation : envoie dans un instant"); return }
+    if agent(id)?.status == "preparing" { flash(tr("Espace de travail en préparation : envoie dans un instant")); return }
     if let sendHook { sendHook(id); drafts[id] = nil; return }
     let text = (drafts[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
@@ -982,7 +979,7 @@ final class IDEModel {
   func flash(_ s: String, undo: (() -> Void)? = nil) {
     toast = s
     toastFailed = false
-    toastAction = undo.map { ("Annuler ⌘Z", $0) }
+    toastAction = undo.map { (tr("Annuler ⌘Z"), $0) }
     Task {
       try? await Task.sleep(for: .seconds(undo == nil ? 3 : 6))
       if toast == s, !toastFailed { toast = nil; toastAction = nil }
@@ -992,7 +989,7 @@ final class IDEModel {
   func fail(_ s: String, retry: (() -> Void)? = nil) {
     toast = s
     toastFailed = true
-    toastAction = retry.map { ("Réessayer", $0) }
+    toastAction = retry.map { (tr("Réessayer"), $0) }
   }
 
   func dismissToast() { toast = nil; toastFailed = false; toastAction = nil }
