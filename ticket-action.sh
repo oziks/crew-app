@@ -53,6 +53,9 @@ if [ "$action" = json ]; then
   # A pilot is a ticket too (pilots.topic_id, from the engine): its agent, and the pilot whose live queue holds a ticket.
   # NULL on an inbox the engine has not migrated yet, so the feed never breaks.
   pilot_sql=NULL held_sql=NULL
+  # The PR's last change (engine/prs.mjs), once the engine has added its columns.
+  pr_event_sql="'event', NULL, 'event_at', NULL"
+  [ "$(q "SELECT count(*) FROM pragma_table_info('prs') WHERE name = 'event_at'")" = 1 ] && pr_event_sql="'event', event, 'event_at', event_at"
   if [ "$(q "SELECT count(*) FROM pragma_table_info('pilots') WHERE name = 'topic_id'")" = 1 ]; then
     pilot_sql="(SELECT agent_id FROM pilots WHERE topic_id = t.id)"
     held_sql="(SELECT p.topic_id FROM pilot_items i JOIN pilots p ON p.agent_id = i.pilot_id JOIN agents pa ON pa.id = p.agent_id
@@ -77,7 +80,7 @@ if [ "$action" = json ]; then
         'kind', coalesce(t.last_kind, ''), 'minutes', max(0, CAST((julianday('now') - julianday(t.at)) * 1440 AS INTEGER)),
         'notion_status', coalesce(t.notion_status, ''), 'notion_closed', json(CASE WHEN t.notion_closed THEN 'true' ELSE 'false' END),
         'muted', json(CASE WHEN EXISTS (SELECT 1 FROM muted_authors m WHERE m.id = t.creator) THEN 'true' ELSE 'false' END),
-        'log', substr(t.log, -4000),
+        'log', substr(t.log, -4000), 'seen_at', t.seen_at,
         'parent', t.parent_title,
         'pilot', $pilot_sql, 'held_by', $held_sql,
         'reminder', (SELECT json_object('kind', kind, 'due_at', due_at, 'text', text, 'fired_at', fired_at)
@@ -96,7 +99,7 @@ if [ "$action" = json ]; then
         'prs', (SELECT coalesce(json_group_array(json_object('number', number, 'url', url, 'title', title, 'state', state,
             'draft', json(CASE WHEN draft THEN 'true' ELSE 'false' END), 'checks', checks, 'review', review,
             'loop', json(CASE WHEN loop_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-10 minutes') THEN 'true' ELSE 'false' END),
-            'loop_event', loop_event)), json('[]'))
+            'loop_event', loop_event, $pr_event_sql)), json('[]'))
           FROM (SELECT * FROM prs WHERE topic_id = t.id ORDER BY created_at DESC))
       ) AS o FROM rows t
       ORDER BY CASE t.state WHEN 'done' THEN 3 WHEN 'ignored' THEN 4 ELSE

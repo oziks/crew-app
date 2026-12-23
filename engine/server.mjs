@@ -153,11 +153,13 @@ export const createApi = (engine, { token, summaries = null, usage = null, ticke
         // as it happens); Crew says it is alive so the poller and the reminders stay quiet meanwhile.
         case "POST /notifications": {
           if (!notifications) return json(res, 404, { error: "no notifications" });
-          const { topic_ids: topicIds = [], title, body = "", mac = "shown", push = true } = await readBody(req);
+          const { topic_ids: topicIds = [], title, body = "", mac = "shown", push = true, agent_id: agentId = null, seq = null, event_at: eventAt = null } = await readBody(req);
           if (!title) return json(res, 400, { error: "title" });
           const sent = push && phone?.push ? phone.push({ title, body, tag: `crew:${topicIds.join(",")}`, url: "/" }) : 0;
-          return json(res, 201, { id: notifications.log({ source: "crew", topicIds, title, body, mac, phone: sent }), phone: sent });
+          return json(res, 201, { id: notifications.log({ source: "crew", topicIds, title, body, mac, phone: sent, agentId, seq, eventAt }), phone: sent });
         }
+        case "GET /topics/:/notifications": return json(res, 200, { notifications: notifications?.forTopic(id) ?? [] });
+        case "GET /agents/:/notifications": return json(res, 200, { notifications: notifications?.forAgent(id) ?? [] });
         case "GET /notifications": return json(res, 200, { notifications: notifications?.recent(url.searchParams.get("limit")) ?? [] });
         case "POST /notifier-alive": notifications?.alive(); return json(res, 200, { ok: true });
         case "GET /settings": return json(res, 200, { settings: settings.get() });

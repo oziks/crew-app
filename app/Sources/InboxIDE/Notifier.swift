@@ -68,7 +68,15 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
       p.arguments = ["-e", "on run argv\ndisplay notification (item 2 of argv) with title (item 1 of argv)\nend run", m.title, m.body]
       do { try p.run() } catch { mac = "failed: \(error.localizedDescription)" }
     }
-    Task { try? await model.engine.notify(topicIds: ids, title: m.title, body: m.body, mac: mac, push: !onlyRequests) }
+    // One row per ticket it names, each with what set it off (its history's mark); pushed to the phone once.
+    Task {
+      for (i, e) in news.enumerated() {
+        try? await model.engine.notify(topicIds: [e.id], title: m.title, body: m.body, mac: mac, push: i == 0 && !onlyRequests,
+                                       agentId: e.agentId, seq: e.seq, eventAt: e.stamp.isEmpty ? nil : e.stamp)
+        await model.loadNotices(e.id)
+        if let a = e.agentId { await model.loadAgentNotices(a) }
+      }
+    }
   }
 
   // Shown even while Crew is in front: À moi may not be the page open.

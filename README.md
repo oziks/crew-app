@@ -10,7 +10,10 @@ mention, a comment or a status change by someone else, a new ticket in your team
 and opens the pull request. Agents ask before anything that needs you, and everything they wait on shows up in one
 place.
 
-> The interface and the agents' instructions are in French for now.
+> **A personal project.** I built Crew for my own daily use and share the code as it is. I haven't really planned for
+> other setups or for outside contributions, so expect rough edges. It is MIT licensed: read it, fork it, adapt it.
+
+The interface and the agents are available in English and French.
 
 ## What you get
 

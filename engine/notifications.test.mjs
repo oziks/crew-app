@@ -38,3 +38,13 @@ test("Crew's own: logged with what it showed and how many phones it went to", ()
   n.log({ source: "crew", topicIds: [191, 49], title: "2 choses t'attendent", body: "#191\n#49", mac: "shown", phone: 1 });
   assert.deepEqual(n.recent(1).map((r) => [r.title, r.topic_ids, r.phone]), [["2 choses t'attendent", [191, 49], 1]]);
 });
+
+test("what set a notification off is kept, and read back per ticket and per agent", () => {
+  const { n } = setup();
+  n.log({ source: "crew", topicIds: [191], title: "#191", mac: "shown", agentId: 158, seq: 4200 });
+  n.log({ source: "crew", topicIds: [191, 49], title: "2 choses", mac: "shown", eventAt: "2026-12-22T09:59:00.000Z" });
+  n.log({ source: "crew", topicIds: [7], title: "#7", mac: "shown" });
+  assert.deepEqual(n.forTopic(191).map((r) => [r.title, r.agent_id, r.seq]), [["#191", 158, 4200], ["2 choses", null, null]]);
+  assert.deepEqual(n.forTopic(49).map((r) => r.event_at), ["2026-12-22T09:59:00.000Z"], "a grouped one belongs to each ticket it names");
+  assert.deepEqual(n.forAgent(158).map((r) => r.title), ["#191"]);
+});

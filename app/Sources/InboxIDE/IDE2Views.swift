@@ -107,7 +107,6 @@ struct WindowBar: View {
     let pages = model.tabPages
     HStack(alignment: .bottom, spacing: 0) {
       Color.clear.frame(width: 84, height: 1) // the traffic lights
-      CrewPill(model: model).padding(.trailing, 6)
       LinkBadge(link: Links.github, mark: BrandMark.github) { model.flash($0) }.padding(.trailing, 6)
       LinkBadge(link: Links.notion, mark: BrandMark.notion) { model.flash($0) }.padding(.trailing, 10)
       GeometryReader { g in
@@ -505,26 +504,24 @@ struct WindowTab: View {
   }
 }
 
-// The assistant's way in, as Claap's agent: a fixed pill right after the traffic lights, Crew's face and name. Not a
-// tab (never dragged, closed or hidden); in front, it takes the front tab's look.
-struct CrewPill: View {
+// The assistant's way in: Crew's face at the top of the rail, lit while its conversation is in front. Not a tab
+// (never dragged, closed or hidden).
+struct RailCrew: View {
   @Bindable var model: IDEModel
+  nonisolated(unsafe) static var frame: CGRect = .zero // in the window: the selftest clicks it
   @State private var hover = false
   var body: some View {
     let active = model.onAssistant
     Button { model.openAssistant() } label: {
-      HStack(spacing: 6) {
-        CrewAvatar(size: 16)
-        Text("Crew").font(.system(size: 12.5, weight: active ? .semibold : .medium)).foregroundStyle(active ? Ink.bright : hover ? Ink.text : Ink.muted)
-      }
-      .padding(.leading, 5).padding(.trailing, 10).frame(height: 26)
-      .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(active ? Ink.bg : hover ? Ink.fillStrong : Ink.fill))
-      .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(active ? Ink.tabLine : .clear))
-      .contentShape(Rectangle())
+      CrewAvatar(size: 24).opacity(active || hover ? 1 : 0.85)
+        .frame(width: 36, height: 36)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(active ? Ink.fillStrong : hover ? Ink.fill : .clear))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(active ? Ink.line : .clear))
+        .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .onHover { hover = $0 }
-    .padding(.bottom, Bar2.height - Bar2.lights - 13) // its centre on the tabs' line
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { RailCrew.frame = $0 }
     .demoAnchor("crew")
     .help(tr("Crew, ton assistant") + "  ⌘J")
     .accessibilityLabel("Crew")
@@ -538,6 +535,9 @@ struct Rail: View {
   nonisolated(unsafe) static var searchFrame: CGRect = .zero // the magnifier, in the window: the selftest clicks it
   var body: some View {
     VStack(spacing: 4) {
+      // Crew, the assistant (⌘J): first in the rail, the place the user starts from; it takes no tab.
+      RailCrew(model: model)
+      hairline
       // The global search (⌘K), above the spaces: lit while the palette is open.
       RailButton(icon: .search, title: tr("Rechercher"), key: "", shortcut: "⌘K", count: 0, urgent: false,
                  active: model.paletteOpen) { if !model.paletteOpen { model.togglePalette() } }
@@ -556,8 +556,6 @@ struct Rail: View {
       hairline
       RailButton(icon: Scope.pilots.lucide, title: Scope.pilots.title, key: "P", count: 0, urgent: false,
                  active: model.railSpace == .pilots) { model.setScope(.pilots) }
-      RailButton(icon: Scope.drafts.lucide, title: Scope.drafts.title, key: "B", count: 0, urgent: false,
-                 active: model.railSpace == .drafts) { model.setScope(.drafts) }
       hairline
       RailButton(icon: .orbit, title: "Network", key: "", shortcut: "", count: 0, urgent: false,
                  active: model.onNetwork) { model.openNetwork() }
@@ -617,7 +615,7 @@ struct SpacePage: View {
       SpaceHeader(model: model).zIndex(2)
       if model.scope.isTickets { ViewChips(model: model) }
       HStack(spacing: 0) {
-        if model.scope == .pilots || model.scope == .drafts { PilotTable(model: model) }
+        if model.scope == .pilots { PilotTable(model: model) }
         else if model.scope == .waiting {
           // The board (direction B): À moi in front, pilots and tickets alike; the other columns in the rail.
           if model.scopeSections.isEmpty, model.query.isEmpty { CalmPane(model: model) } else { TicketTable(model: model) }
@@ -721,7 +719,7 @@ struct SpaceHeader: View {
       if s.isTickets, !model.query.trimmingCharacters(in: .whitespaces).isEmpty, !model.queueable.isEmpty {
         GhostButton(title: tr("Dépiler ces %d tickets", model.queueable.count), key: "⌘⇧D") { model.openPilotSheet() }
       }
-      if s != .pilots, s != .drafts {
+      if s != .pilots {
         HStack(spacing: 7) {
           Icon(.search, size: 14, line: 1.35).foregroundStyle(Ink.faint)
           TextField("", text: $model.query, prompt: Text(tr("Filtrer")).foregroundColor(Ink.faint))
@@ -786,8 +784,14 @@ struct ViewChips: View {
 // The table's columns: the ticket takes what is left.
 struct Columns {
   var agent: CGFloat
+  var last: CGFloat // « Dernière action » in place of Màj (the Tickets views), else Màj's width
+  var lastAction: Bool
   static let pr: CGFloat = 124, status: CGFloat = 150, age: CGFloat = 70
-  init(width: CGFloat) { agent = max(220, min(400, (width - Self.pr - Self.status - Self.age) * 0.42)) }
+  init(width: CGFloat, lastAction: Bool = false) {
+    self.lastAction = lastAction
+    last = lastAction ? max(260, min(380, width * 0.26)) : Self.age
+    agent = max(200, min(400, (width - Self.pr - Self.status - last) * (lastAction ? 0.36 : 0.42)))
+  }
 }
 
 struct TicketTable: View {
@@ -796,7 +800,7 @@ struct TicketTable: View {
   var body: some View {
     let sections = model.scopeSections
     GeometryReader { g in
-      let cols = Columns(width: g.size.width)
+      let cols = Columns(width: g.size.width, lastAction: model.scope.isTickets)
       VStack(spacing: 0) {
         TableHeader(cols: cols)
         if sections.isEmpty {
@@ -846,7 +850,7 @@ struct TableHeader: View {
       cell("Agent", .squareTerminal, cols.agent)
       cell("PR", .gitPullRequest, Columns.pr).demoAnchor("col-pr")
       cell("Notion", .circleDashed, Columns.status).demoAnchor("col-notion")
-      cell(tr("Màj"), .clock, Columns.age, last: true)
+      cell(cols.lastAction ? tr("Dernière action") : tr("Màj"), .clock, cols.last, last: true)
     }
     .font(.system(size: 12, weight: .medium)).foregroundStyle(Ink.muted)
     .frame(height: 34)
@@ -917,7 +921,7 @@ struct TicketRowView: View {
             Text(w.headline).lineLimit(1)
           }
           .font(.system(size: 12)).foregroundStyle(Ink.muted).padding(.leading, 14)
-        } else if !item.line.isEmpty, lead != nil || item.reason != nil || t.reminder != nil {
+        } else if !cols.lastAction, !item.line.isEmpty, lead != nil || item.reason != nil || t.reminder != nil {
           Text(item.line).font(.system(size: 12)).foregroundStyle(Ink.muted).lineLimit(1).padding(.leading, 14)
         }
       }
@@ -930,9 +934,14 @@ struct TicketRowView: View {
       }
       .padding(.horizontal, 12).frame(width: Columns.status, alignment: .leading)
       .demoAnchor("notion-\(t.id)")
-      Text(Clock.age(t.minutes)).font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.faint)
-        .lineLimit(1).minimumScaleFactor(0.7) // "à l’instant" on one line
-        .padding(.horizontal, 12).frame(width: Columns.age, alignment: .leading)
+      if cols.lastAction {
+        LastActionCell(last: LastAction.of(t, agents: model.ballAgents), minutes: t.minutes)
+          .padding(.horizontal, 12).frame(width: cols.last, alignment: .leading)
+      } else {
+        Text(Clock.age(t.minutes)).font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.faint)
+          .lineLimit(1).minimumScaleFactor(0.7) // "à l’instant" on one line
+          .padding(.horizontal, 12).frame(width: Columns.age, alignment: .leading)
+      }
     }
     .frame(height: 54)
     .opacity(dim && !cursor ? 0.62 : 1)
@@ -954,6 +963,60 @@ struct TicketRowView: View {
     guard let a else { return tr("Aucun agent") }
     if a.parentId != nil, let name = a.parentName { return "\(model.stateLabel(a)) · \(name)" }
     return model.stateLabel(a)
+  }
+}
+
+// « Dernière action »: its mark, what happened and who, when; bright while it is new since the user last read the
+// ticket, with how many other news came beside it; grey once read. Color only for a state (red, green, amber, cyan).
+struct LastActionCell: View {
+  var last: LastAction?
+  var minutes: Int
+  var body: some View {
+    if let last {
+      HStack(spacing: 7) {
+        Image(systemName: Self.symbol(last.tone)).font(.system(size: 11, weight: .medium)).foregroundStyle(Self.color(last.tone))
+          .frame(width: 14)
+        Text(last.text).font(.system(size: 12.5, weight: last.new ? .medium : .regular))
+          .foregroundStyle(last.new ? Ink.bright : Ink.muted).lineLimit(1).truncationMode(.tail)
+        Spacer(minLength: 4)
+        if last.more > 0 {
+          Text(verbatim: "+\(last.more)").font(.system(size: 10.5, weight: .semibold).monospacedDigit()).foregroundStyle(Ink.muted)
+            .padding(.horizontal, 5).frame(height: 16).background(Capsule().fill(Ink.fill))
+        }
+        Text(Clock.age(max(0, Int(-last.date.timeIntervalSinceNow / 60)))).font(.system(size: 11.5).monospacedDigit())
+          .foregroundStyle(Ink.faint).lineLimit(1).fixedSize()
+      }
+      .help(last.text)
+    } else {
+      Text(Clock.age(minutes)).font(.system(size: 12).monospacedDigit()).foregroundStyle(Ink.faint)
+    }
+  }
+  static func symbol(_ tone: String) -> String {
+    switch tone {
+    case "status": return "arrow.left.arrow.right"
+    case "comment": return "text.bubble"
+    case "mention": return "at"
+    case "assigned": return "person.badge.plus"
+    case "reminder": return "bell"
+    case "merged": return "arrow.triangle.merge"
+    case "review": return "eye"
+    case "red": return "xmark.octagon"
+    case "green": return "checkmark.circle"
+    case "asks": return "questionmark.bubble"
+    case "failed": return "exclamationmark.triangle"
+    case "working": return "circle.dotted"
+    case "agent": return "terminal"
+    default: return "doc.text"
+    }
+  }
+  static func color(_ tone: String) -> Color {
+    switch tone {
+    case "red", "failed": return Ink.red
+    case "green", "merged": return Ink.green
+    case "asks": return Ink.amberDot
+    case "working": return Ink.cyan
+    default: return Ink.faint
+    }
   }
 }
 
@@ -998,8 +1061,8 @@ struct PilotTable: View {
       .overlay(alignment: .bottom) { Rectangle().fill(Ink.line).frame(height: 1) }
       if list.isEmpty {
         VStack(spacing: 6) {
-          Text(model.scope == .pilots ? tr("Aucun pilote.") : tr("Aucun brouillon.")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
-          Text(model.scope == .pilots ? tr("Filtre des tickets (ex. by:sacha), puis ⌘⇧D pour les dépiler.") : tr("⌘N puis un texte long : l’agent le découpe en tickets."))
+          Text(tr("Aucun pilote.")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Ink.text)
+          Text(tr("Filtre des tickets (ex. by:sacha), puis ⌘⇧D pour les dépiler."))
             .font(.system(size: 12)).foregroundStyle(Ink.faint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1407,8 +1470,8 @@ struct PilotPage: View {
     let a = model.agent(pilotId)
     let drafter = a?.kind == "tickets"
     VStack(spacing: 0) {
-      Crumbs(parent: Crumb(icon: drafter ? Scope.drafts.lucide : Scope.pilots.lucide, title: drafter ? tr("Brouillons") : tr("Pilotes")) {
-               model.setScope(drafter ? .drafts : .pilots)
+      Crumbs(parent: Crumb(icon: Scope.pilots.lucide, title: tr("Pilotes")) {
+               model.setScope(.pilots)
              },
              id: nil, title: a.map { model.title($0) } ?? "") {
         if let a, a.status != "ended" {
@@ -1531,7 +1594,7 @@ struct KeyBar: View {
       if model.gPending {
         Text("G … ").font(.mono(11.5, .semibold)).foregroundStyle(Ink.bright)
         key("A", Scope.waiting.title); key("L", Scope.later.title); key("T", "Tickets"); key("N", Scope.new.title); key("E", Scope.doing.title)
-        key("F", Scope.todo.title); key("R", Scope.prs.title); key("P", Scope.pilots.title); key("B", Scope.drafts.title)
+        key("F", Scope.todo.title); key("R", Scope.prs.title); key("P", Scope.pilots.title)
         Spacer()
         key("Esc", tr("annuler"))
       } else {
@@ -1544,7 +1607,7 @@ struct KeyBar: View {
         case .space:
           key("J K", tr("naviguer"))
           key("↵", tr("ouvrir"))
-          if model.scope != .pilots && model.scope != .drafts { key(tr("Espace"), tr("aperçu")); key("/", tr("filtrer")) }
+          if model.scope != .pilots { key(tr("Espace"), tr("aperçu")); key("/", tr("filtrer")) }
           key("G", tr("espace"))
         case .ticket:
           key("⌘[", tr("retour")); key("⌃⇥", tr("onglet suivant")); key("⌘W", tr("fermer")); key("⌘K", tr("actions"))
@@ -1641,7 +1704,6 @@ extension Scope {
     case .new, .doing, .todo: return .inbox
     case .prs: return .gitPullRequest
     case .pilots: return .network
-    case .drafts: return .pencilLine
     }
   }
 }

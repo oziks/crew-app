@@ -2,7 +2,7 @@ import Foundation
 
 // Inbox IDE 2's left rail: the scopes of the user's work, each a list of its own. Pure, so `checks` tests it.
 public enum Scope: String, CaseIterable, Identifiable, Sendable {
-  case waiting, later, new, doing, todo, prs, pilots, drafts
+  case waiting, later, new, doing, todo, prs, pilots
 
   public var id: String { rawValue }
 
@@ -15,7 +15,6 @@ public enum Scope: String, CaseIterable, Identifiable, Sendable {
     case .todo: return tr("À faire")
     case .prs: return "PR"
     case .pilots: return tr("Pilotes")
-    case .drafts: return tr("Brouillons")
     }
   }
 
@@ -28,7 +27,6 @@ public enum Scope: String, CaseIterable, Identifiable, Sendable {
     case .todo: return "circle.dashed"
     case .prs: return "arrow.triangle.branch"
     case .pilots: return "point.3.connected.trianglepath.dotted"
-    case .drafts: return "square.and.pencil"
     }
   }
 
@@ -42,12 +40,11 @@ public enum Scope: String, CaseIterable, Identifiable, Sendable {
     case .todo: return "f"
     case .prs: return "r"
     case .pilots: return "p"
-    case .drafts: return "b"
     }
   }
 
   // The rail's groups, split by a hairline.
-  public static let groups: [[Scope]] = [[.waiting, .later, .new], [.doing, .todo, .prs], [.pilots, .drafts]]
+  public static let groups: [[Scope]] = [[.waiting, .later, .new], [.doing, .todo, .prs], [.pilots]]
 }
 
 // Why a ticket waits on the user, most urgent first.
@@ -286,7 +283,7 @@ public enum ScopeRules {
     case .todo: return !t.closed && !t.snoozed && t.section == "todo"
     case .prs: return !t.closed && !t.snoozed && t.prs.contains { $0.state == "open" || $0.state == nil }
     case .later: return t.snoozed
-    case .waiting, .pilots, .drafts: return false
+    case .waiting, .pilots: return false
     }
   }
 

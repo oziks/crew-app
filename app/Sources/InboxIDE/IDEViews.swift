@@ -177,16 +177,29 @@ struct NoAgent: View {
             }
             .padding(.horizontal, -8)
           }
-          let history = Activity.of(t, agents: false)
+          // The history, each notification under the step that set it off; one an agent set off is a step of its own,
+          // named after the agent, and opens its conversation at that moment.
+          let notion = Activity.of(t, agents: false)
+          let placed = Notice.place(model.notices[t.id] ?? [], in: notion)
+          let history = (notion + placed.own.map { n in
+            Activity(id: "n\(n.id)", date: n.date, kind: "notification",
+                     headline: n.agentId.flatMap { id in model.agent(id).map { tr("Notifié · %@", model.title($0)) } } ?? tr("Notifié"),
+                     body: n.said(on: t.id))
+          }).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
           if !history.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
               Text(tr("Historique")).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(Ink.muted)
               VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(history.enumerated()), id: \.element.id) { i, a in
-                  ActivityRow(item: a, last: i == history.count - 1) { if let ag = a.agent { model.next(.goAgent(ag.id)) } }
+                  let own = placed.own.first { "n\($0.id)" == a.id }
+                  ActivityRow(item: a, last: i == history.count - 1, marks: own.map { [$0] } ?? placed.under[a.id] ?? []) {
+                    if let ag = a.agent { model.next(.goAgent(ag.id)) }
+                    else if let n = own, let ag = n.agentId { model.showMoment(agent: ag, seq: n.seq) }
+                  }
                 }
               }
             }
+            .task(id: t.id) { await model.loadNotices(t.id) }
           }
         } else {
           Text(tr("Choisis un ticket à gauche")).foregroundStyle(Ink.muted)
@@ -362,13 +375,17 @@ struct TranscriptView: View {
             .buttonStyle(.plain)
           }
           let blocks = TranscriptItem.blocks(Array(items))
+          // Each notification this agent set off, after the block it was about (its seq): where it went, when.
+          let marks = Dictionary(grouping: (model.agentNotices[agentId] ?? []).filter { !$0.echo }) { n in
+            blocks.last { $0.id <= (n.seq ?? 0) }?.id ?? -1
+          }
           ForEach(Array(blocks.enumerated()), id: \.element.id) { i, block in
             // Tool calls in a row read as one list: tight together, the usual gap around the group.
             let follows = i > 0 && block.isTool && blocks[i - 1].isTool
             Group {
               switch block {
               case .item(let item): ItemView(model: model, agentId: agentId, item: item).equatable()
-              case .tools(let tools): ToolGroup(tools: tools, root: model.agent(agentId)?.cwd)
+              case .tools(let tools): ToolGroup(tools: tools, root: model.agent(agentId)?.cwd, reveal: lit == block.id)
               }
             }
             .id(block.id).padding(.top, follows ? -12 : 0)
@@ -376,6 +393,9 @@ struct TranscriptView: View {
               if block.id == last?.id { withAnimation(.easeOut(duration: 0.15)) { lastInView = seen } }
             }
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Ink.highlight).padding(-8).opacity(lit == block.id ? 1 : 0))
+            if let ms = marks[block.id] {
+              HStack(spacing: 6) { ForEach(ms) { NoticeMark(notice: $0) } }.padding(.top, -6)
+            }
           }
         }
         .frame(maxWidth: IDEModel.measure)
@@ -419,6 +439,7 @@ struct TranscriptView: View {
       }
       .onChange(of: all.count) { if follow { withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("end", anchor: .bottom) } } }
       .onAppear { if ready { IDEModel.landed = (agentId, Date()) } }
+      .task(id: agentId) { await model.loadAgentNotices(agentId) }
       // « Voir dans l'échange » from the gallery: the moment of the screenshot, centred and washed, following off.
       .task(id: (model.jump[agentId] ?? 0) * 2 + (ready ? 1 : 0)) {
         guard ready, let seq = model.jump[agentId] else { return }
@@ -1628,14 +1649,9 @@ struct GhostButton: View {
 struct ToolGroup: View {
   var tools: [TranscriptItem]
   var root: String?
-  @State private var open: Bool
+  var reveal = false // « Voir dans l'échange » or the last message landed in it: opened
+  @State private var open = false
   @State private var hover = false
-
-  init(tools: [TranscriptItem], root: String?) {
-    self.tools = tools
-    self.root = root
-    _open = State(initialValue: tools.contains { if case .tool(_, _, _, _, .running, _) = $0 { return true }; return false })
-  }
 
   var body: some View {
     let names = tools.compactMap { if case .tool(_, _, let n, _, _, _) = $0 { return Transcript.toolName(n) }; return nil }
@@ -1646,13 +1662,18 @@ struct ToolGroup: View {
       if let i = acc.firstIndex(where: { $0.0 == n }) { acc[i].1 += 1 } else { acc.append((n, 1)) }
     }
     let list = counts.map { $0.1 > 1 ? "\($0.0) ×\($0.1)" : $0.0 }.joined(separator: " · ")
+    // Commands only: "9 commandes", then the one running, else the last one, as the terminal's prompt shows it.
+    let commands = tools.filter(\.isCommand)
+    let shown = tools.last { if case .tool(_, _, _, _, .running, _) = $0 { return true }; return false } ?? commands.last
+    let shell: String? = shown.flatMap { if case .tool(_, _, "Bash", let s, _, _) = $0 { return "$ " + s.replacingOccurrences(of: "\n", with: " ") }; return nil }
+    let title = commands.count == tools.count ? tr(tools.count == 1 ? "%d commande" : "%d commandes", tools.count) : tr("%d outils", tools.count)
     VStack(alignment: .leading, spacing: 2) {
       Button { open.toggle() } label: {
         HStack(spacing: 8) {
           Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Ink.faint)
             .rotationEffect(.degrees(open ? 90 : 0))
-          Text(tr("%d outils", tools.count)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.bright)
-          Text(list).font(.mono(12)).foregroundStyle(Ink.muted).lineLimit(1)
+          Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Ink.bright)
+          Text(open || shell == nil ? list : shell!).font(.mono(12)).foregroundStyle(Ink.muted).lineLimit(1).truncationMode(.tail)
           Spacer(minLength: 8)
           if states.contains(.running) { ProgressView().controlSize(.mini) }
           if failed > 0 {
@@ -1679,6 +1700,7 @@ struct ToolGroup: View {
     }
     .padding(.horizontal, -10)
     .animation(.easeOut(duration: 0.15), value: open)
+    .onChange(of: reveal, initial: true) { if reveal { open = true } }
   }
 }
 
@@ -2497,7 +2519,7 @@ struct DraftInspector: View {
   }
 }
 
-// ⌘N: a title makes one ticket in the chosen base; a pasted text goes to the drafting agent.
+// ⌘N: a title makes one ticket in the chosen base; a pasted text goes to Crew, which drafts the tickets.
 struct NewTicketSheet: View {
   @Bindable var model: IDEModel
   @FocusState private var focus: Bool
@@ -2538,8 +2560,8 @@ struct NewTicketSheet: View {
           }
         }
         Text(cut
-          ? tr("Un agent fait un ticket par sujet, cherche les doublons et te montre un brouillon. Rien n’est créé dans Notion sans ton go.")
-          : tr("Créé dans Notion à ton nom, il arrive dans « À faire ». Plusieurs lignes : un agent les découpe en tickets."))
+          ? tr("Crew fait un ticket par sujet, cherche les doublons et te montre un brouillon dans sa conversation. Rien n’est créé dans Notion sans ton go.")
+          : tr("Créé dans Notion à ton nom, il arrive dans « À faire ». Plusieurs lignes : Crew les découpe en tickets."))
           .font(.system(size: 12)).foregroundStyle(Ink.muted).fixedSize(horizontal: false, vertical: true)
         HStack(spacing: 8) {
           Spacer()

@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDb } from "../notion.mjs";
-import { rereview, createPrWatch, feedbackOf, linkPr, parse, prUrl, unlinkPr } from "./prs.mjs";
+import { rereview, createPrWatch, feedbackOf, linkPr, parse, prEvent, prUrl, unlinkPr } from "./prs.mjs";
 
 test("gh's answer becomes state, checks and review", () => {
   assert.deepEqual(parse({ state: "OPEN", isDraft: false, reviewDecision: "CHANGES_REQUESTED",
@@ -180,4 +180,16 @@ test("rereview asks GitHub for the set login on the PR's repo; empty login: noth
   assert.equal(await rereview({ url: "https://github.com/acme/app/pull/24471" }, "review-bot", fake), true);
   assert.equal(await rereview({ url: "https://github.com/acme/app/pull/1" }, "", fake), false);
   assert.deepEqual(calls, [["gh", "api", "-X", "POST", "repos/acme/app/pulls/24471/requested_reviewers", "-f", "reviewers[]=review-bot"]]);
+});
+
+test("a PR's last change, the most telling first, for the inbox's Dernière action", () => {
+  const open = { state: "open", draft: 0, checks: "pending", review: null, head: "a", feedback_at: "" };
+  assert.equal(prEvent(null, { ...open }), null, "first read: nothing changed");
+  assert.equal(prEvent(open, { ...open, state: "merged" }), "merged");
+  assert.equal(prEvent({ ...open, draft: 1 }, { ...open, draft: 0 }), "ready");
+  assert.equal(prEvent(open, { ...open, checks: "fail" }), "ci_red");
+  assert.equal(prEvent(open, { ...open, checks: "pass" }), "ci_green");
+  assert.equal(prEvent(open, { ...open, review: "approved", checks: "fail" }), "approved", "a verdict reads before the CI");
+  assert.equal(prEvent(open, { ...open, feedback: { at: "2026-12-23T10:00:00Z", by: "vince" } }), "feedback:vince");
+  assert.equal(prEvent(open, { ...open }), null);
 });

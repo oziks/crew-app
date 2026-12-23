@@ -187,7 +187,12 @@ check("without one it reads its kind and number", AgentNames.display(9001, kind:
 func tool(_ seq: Int, _ name: String = "Bash") -> TranscriptItem { .tool(seq: seq, id: "t\(seq)", name: name, summary: "ls", state: .ok, output: "") }
 let run: [TranscriptItem] = [tool(1), tool(2), tool(3), .text(seq: 4, text: "x"), tool(5), tool(6)]
 check("three tools fold, two stay rows", TranscriptItem.blocks(run.map { if case .tool(let s, let i, _, let sum, let st, let o) = $0 { return .tool(seq: s, id: i, name: "Read", summary: sum, state: st, output: o) }; return $0 }).map(\.id) == [1, 4, 5, 6])
-check("shell commands never fold", TranscriptItem.blocks(run).map(\.id) == [1, 2, 3, 4, 5, 6], TranscriptItem.blocks(run).map(\.id))
+check("commands between two messages fold, even two", TranscriptItem.blocks(run).map(\.id) == [1, 4, 5], TranscriptItem.blocks(run).map(\.id))
+check("one command folds too: the line says what ran", TranscriptItem.blocks([tool(1)]).first.map { if case .tools = $0 { return true }; return false } == true)
+check("one or two reads stay rows", TranscriptItem.blocks([tool(1, "Read"), tool(2, "Grep")]).count == 2)
+let failedRun: [TranscriptItem] = [tool(1), .tool(seq: 2, id: "t2", name: "Bash", summary: "npm test", state: .failed, output: "1 failing"), tool(3)]
+check("a failed command never hides: it breaks the run, whole", TranscriptItem.blocks(failedRun).map(\.id) == [1, 2, 3]
+  && TranscriptItem.blocks(failedRun)[1] == .item(failedRun[1]), TranscriptItem.blocks(failedRun).map(\.id))
 var sh = Transcript()
 sh.apply(EngineEvent(agentId: 1, seq: 1, type: "tool", data: .object(["id": .string("t1"), "name": .string("Bash"), "input": .object(["command": .string("cd x &&\\\n  npm test")])])))
 check("a command is kept whole", sh.commands["t1"] == "cd x &&\\\n  npm test", sh.commands)
@@ -856,6 +861,29 @@ var heldAsking = held; heldAsking.id = 10
 check("pilot: a request of the ticket's own agent still comes to Alex", ball(heldAsking, attached + [asking])! == (.me, .request))
 check("pilot: no fix, analyse or Notion on a pilot; its next step opens it",
       !TicketActions.of(pilotTicket).contains { [.fix, .analyse, .chat, .notion].contains($0.op) } && NextStep.of(pilotTicket).action == .goAgent(130))
+// Dernière action: the latest of Notion (and who), PR, agent; new after the last read, with the other news counted.
+let byWho = Entry.parse("2026-12-23T10:00:00.000Z status@Vincent Mazza: Statut de ton ticket, Status : In progress → Code review")
+check("a log line says who: kind@who", byWho.first?.kind == "status" && byWho.first?.who == "Vincent Mazza", byWho)
+var la = Topic(id: 8, title: "Export", unread: true, log: "2026-12-23T09:00:00.000Z comment@Ana: Commentaire sur ton ticket : vu\n2026-12-23T10:00:00.000Z status@Vincent Mazza: Statut de ton ticket, Status : In progress → Code review")
+la.seenAt = "2026-12-23T08:00:00.000Z"
+let l1 = LastAction.of(la)
+check("last action: the latest Notion event, who first", l1?.text == "Vincent Mazza · Statut In progress → Code review" && l1?.new == true && l1?.more == 1, l1 as Any)
+la.prs = [PR(number: 24924, url: "u", state: "merged")]; la.prs[0].event = "merged"; la.prs[0].eventAt = "2026-12-23T11:00:00.000Z"
+check("last action: a PR change after it wins", LastAction.of(la)?.text == "PR #24924 mergée" && LastAction.of(la)?.tone == "merged", LastAction.of(la) as Any)
+la.seenAt = "2026-12-23T12:00:00.000Z"
+check("last action: read since, grey and no count", LastAction.of(la)?.new == false && LastAction.of(la)?.more == 0)
+check("last action: a comment without who keeps its words", LastAction.notionLine(Entry.parse("2026-12-23T09:00:00.000Z comment: Commentaire sur ton ticket : on en parle ?")[0])?.text == "Commentaire : on en parle ?")
+// A notification's mark in the history: under the Notion step it is about; an agent's is a step of its own; echoes out.
+let steps = Activity.of(Topic(id: 3, title: "t", log: "2026-12-23T10:00:00.000Z comment@Ana: Commentaire sur ton ticket : vu\n2026-12-23T11:00:00.000Z status: Statut de ton ticket, Status : A → B"), agents: false)
+let noticesIn = [Notice(id: 1, at: "2026-12-23T10:00:20.000Z", eventAt: "2026-12-23T10:00:00.000Z"),
+          Notice(id: 2, at: "2026-12-23T11:02:00.000Z"), // an old one without its event's time: the step just before
+          Notice(id: 3, at: "2026-12-23T11:02:01.000Z", mac: "crew"), // the poller's echo of Crew's
+          Notice(id: 4, at: "2026-12-23T12:00:00.000Z", agentId: 158, seq: 4200)]
+let placedNs = Notice.place(noticesIn, in: steps)
+let commentStep = steps.first { $0.kind == "comment" }!.id, statusStep = steps.first { $0.kind == "status" }!.id
+check("notice: under the step it is about", placedNs.under[commentStep]?.map(\.id) == [1] && placedNs.under[statusStep]?.map(\.id) == [2], placedNs.under)
+check("notice: an agent's is a step of its own, an echo is left out", placedNs.own.map(\.id) == [4], placedNs.own.map(\.id))
+check("notice: where it went in a few words", Notice(id: 5, at: "2026-12-23T13:07:00.000Z", mac: "shown", phone: 1).mark.hasPrefix("Mac et téléphone "))
 // Notifications: a ticket entering À moi, once; a newer Notion event is news again; several at once, one message.
 let mention = Topic(id: 7, title: "Export", unread: true, log: "2026-12-22T10:00:00.000Z mention: @Alex")
 let a1 = Attention.entries([mention, Topic(id: 95, title: "Idée")], agents: [], seen: [:])

@@ -118,3 +118,11 @@ test("the snapshot keeps the parent relation, and parentOf reads it", async () =
   assert.equal(parentOf(snap), "p1");
   assert.equal(parentOf(snapshot({ properties: {} })), null);
 });
+
+test("who made a change rides along with its event: the last editor, a comment's author", () => {
+  const people = (ids) => ({ type: "people", people: ids.map((id) => ({ id })) });
+  const page = { id: "p", properties: { Dev: people(["me"]), Status: { type: "status", status: { name: "Code review" } } }, last_edited_by: { id: "vince" } };
+  const prev = { Dev: { type: "people", value: ["me"] }, Status: { type: "status", value: "In progress" } };
+  const { events } = detect({ page, prev, userId: "me", comments: [{ id: "c", created_by: { id: "ana" }, rich_text: [{ plain_text: "vu" }] }] });
+  assert.deepEqual(events.map((e) => [e.kind, e.by]), [["status", "vince"], ["comment", "ana"]]);
+});

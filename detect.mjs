@@ -50,12 +50,14 @@ export const detect = ({ page, prev, comments = [], userId, watchedDbs = [], sin
   const mine = Object.values(cur).some((p) => p.type === "people" && p.value.includes(userId));
   // The user (or an agent acting with their Notion account) made the last edit: they already know about it.
   const byMe = page.last_edited_by?.id === userId;
+  // Who made the change, for the inbox's « Dernière action »: Notion's last editor for a property, the author for a comment.
+  const editor = page.last_edited_by?.id ?? null;
 
   if (!prev) {
     if (watched && inSquad(page, squad) && since && page.created_time > since && page.created_by?.id !== userId && !mine) {
-      events.push({ kind: "new_ticket", detail: ui(`Nouveau ticket ${squad}, pas assigné à toi`, `New ${squad} ticket, not assigned to you`) });
+      events.push({ kind: "new_ticket", by: page.created_by?.id ?? null, detail: ui(`Nouveau ticket ${squad}, pas assigné à toi`, `New ${squad} ticket, not assigned to you`) });
     }
-    if (mine && page.created_by?.id !== userId) events.push({ kind: "assigned", detail: ui("Assigné à toi", "Assigned to you") });
+    if (mine && page.created_by?.id !== userId) events.push({ kind: "assigned", by: page.created_by?.id ?? null, detail: ui("Assigné à toi", "Assigned to you") });
     // A ticket the user created (or an agent created for them) and is on: into the queue, read, no notification.
     if (mine && watched && page.created_by?.id === userId) {
       const on = Object.entries(cur).filter(([, p]) => p.type === "people" && p.value.includes(userId)).map(([name]) => name);
@@ -66,11 +68,11 @@ export const detect = ({ page, prev, comments = [], userId, watchedDbs = [], sin
       const before = prev[name]?.value;
       if (p.type === "people" && p.value.includes(userId) && !(before ?? []).includes(userId)) {
         events.push(byMe ? { kind: "assigned", detail: ui(`Tu t'es mis dessus (${name})`, `You put yourself on it (${name})`), silent: true }
-          : { kind: "assigned", detail: ui(`Assigné à toi (${name})`, `Assigned to you (${name})`) });
+          : { kind: "assigned", by: editor, detail: ui(`Assigné à toi (${name})`, `Assigned to you (${name})`) });
       }
       if (mine && !byMe && p.type !== "people" && STATUS_NAME.test(name) && before !== undefined && before !== p.value) {
         const empty = ui("vide", "empty");
-        events.push({ kind: "status", detail: ui(`Statut de ton ticket, ${name} : ${before ?? empty} → ${p.value ?? empty}`, `Status of your ticket, ${name}: ${before ?? empty} → ${p.value ?? empty}`), to: p.value ?? null });
+        events.push({ kind: "status", by: editor, detail: ui(`Statut de ton ticket, ${name} : ${before ?? empty} → ${p.value ?? empty}`, `Status of your ticket, ${name}: ${before ?? empty} → ${p.value ?? empty}`), to: p.value ?? null });
       }
     }
   }
@@ -78,8 +80,9 @@ export const detect = ({ page, prev, comments = [], userId, watchedDbs = [], sin
   for (const c of comments) {
     if (c.created_by?.id === userId) continue;
     const text = (c.rich_text ?? []).map((r) => r.plain_text).join("").slice(0, 300);
-    if (mentions(c, userId)) events.push({ kind: "mention", detail: ui(`Tu es mentionné : ${text}`, `You are mentioned: ${text}`) });
-    else if (mine) events.push({ kind: "comment", detail: ui(`Commentaire sur ton ticket : ${text}`, `Comment on your ticket: ${text}`) });
+    const by = c.created_by?.id ?? null;
+    if (mentions(c, userId)) events.push({ kind: "mention", by, detail: ui(`Tu es mentionné : ${text}`, `You are mentioned: ${text}`) });
+    else if (mine) events.push({ kind: "comment", by, detail: ui(`Commentaire sur ton ticket : ${text}`, `Comment on your ticket: ${text}`) });
   }
   return { events, snapshot: cur, mine };
 };

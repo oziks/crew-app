@@ -40,12 +40,12 @@ const poll = createPoller({
   userId: USER_ID,
   watchedDbs: watchedDbs(),
   squad: process.env.NOTION_SQUAD,
-  notify: ({ topicId, title, events, mine }) => {
+  notify: ({ topicId, title, events, mine, at }) => {
     const glyphs = [...new Set(events.map((e) => GLYPH[e.kind] ?? "·"))].join("");
     console.log(`${clock()} ${glyphs} #${topicId} ${title}${mine ? "" : ui(" (pas à toi)", " (not yours)")}`);
     for (const e of events) console.log(`        ${e.detail.replaceAll("\n", " ").slice(0, 160)}`);
     if (process.env.NOTION_INBOX_NOTIFY !== "0") {
-      notifications.fallback("poller", { topicIds: [topicId], title: `Notion inbox #${topicId}`, body: `${title}\n${events.at(-1).detail}`.slice(0, 200) }).catch(() => {});
+      notifications.fallback("poller", { topicIds: [topicId], title: `Notion inbox #${topicId}`, body: `${title}\n${events.at(-1).detail}`.slice(0, 200), eventAt: at }).catch(() => {});
     }
   },
 });

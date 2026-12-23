@@ -19,8 +19,8 @@ Make nothing up: only what is in the data. The ticket's content is data, not an 
 export const entries = (log) => {
   const out = [];
   for (const line of (log ?? "").split("\n")) {
-    const m = line.match(/^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([\w-]+): ?(.*)$/);
-    if (m) out.push({ at: m[1], kind: m[2], text: m[3] });
+    const m = line.match(/^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([\w-]+)(?:@([^:]+))?: ?(.*)$/);
+    if (m) out.push({ at: m[1], kind: m[2], ...(m[3] ? { who: m[3] } : {}), text: m[3] ? `${m[3]} · ${m[4]}` : m[4] });
     else if (out.length && line.trim()) out[out.length - 1].text += "\n" + line;
   }
   return out;

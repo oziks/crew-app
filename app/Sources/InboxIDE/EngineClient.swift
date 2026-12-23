@@ -93,8 +93,21 @@ struct EngineClient: Sendable {
   func clearReminder(_ topic: Int) async throws { _ = try await call("DELETE", "/topics/\(topic)/reminder") }
 
   // Crew's notifications (Notifier): each one logged by the engine and pushed to the phone; alive every minute.
-  func notify(topicIds: [Int], title: String, body: String, mac: String, push: Bool) async throws {
-    _ = try await call("POST", "/notifications", ["topic_ids": topicIds, "title": title, "body": body, "mac": mac, "push": push])
+  func notify(topicIds: [Int], title: String, body: String, mac: String, push: Bool, agentId: Int? = nil, seq: Int? = nil, eventAt: String? = nil) async throws {
+    var b: [String: Any] = ["topic_ids": topicIds, "title": title, "body": body, "mac": mac, "push": push]
+    if let agentId { b["agent_id"] = agentId }
+    if let seq { b["seq"] = seq }
+    if let eventAt { b["event_at"] = eventAt }
+    _ = try await call("POST", "/notifications", b)
+  }
+  // The notifications that named a ticket, or that an agent set off, oldest first.
+  func notices(topic: Int) async throws -> [Notice] {
+    struct R: Decodable { var notifications: [Notice] }
+    return try EngineEvent.decoder.decode(R.self, from: await call("GET", "/topics/\(topic)/notifications")).notifications
+  }
+  func notices(agent: Int) async throws -> [Notice] {
+    struct R: Decodable { var notifications: [Notice] }
+    return try EngineEvent.decoder.decode(R.self, from: await call("GET", "/agents/\(agent)/notifications")).notifications
   }
   func notifierAlive() async throws { _ = try await call("POST", "/notifier-alive") }
 
@@ -148,10 +161,6 @@ struct EngineClient: Sendable {
     try EngineEvent.decoder.decode(CreatedTicket.self, from: await call("POST", "/tickets", ["base": base, "title": title]))
   }
 
-  func draftTickets(_ summary: String) async throws -> Int {
-    struct R: Decodable { var id: Int }
-    return try JSONDecoder().decode(R.self, from: await call("POST", "/tickets", ["summary": summary])).id
-  }
 
   func pilot(_ id: Int) async throws -> PilotQueue {
     try EngineEvent.decoder.decode(PilotQueue.self, from: await call("GET", "/pilots/\(id)"))

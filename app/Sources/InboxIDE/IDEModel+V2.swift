@@ -92,7 +92,7 @@ extension IDEModel {
       return [ScopeSection(title: BallWhy.waitingOn.label, rows: waits.map { Item(topic: $0, line: BallRules.line($0, why: .waitingOn), working: false) }),
               ScopeSection(title: tr("Quand c’est en prod"), rows: prod.map { row($0) }), ScopeSection(title: tr("À une date"), rows: dated.map { row($0) })]
         .filter { !$0.rows.isEmpty }
-    case .pilots, .drafts:
+    case .pilots:
       return []
     }
   }
@@ -119,13 +119,12 @@ extension IDEModel {
   func count(_ s: Scope) -> Int {
     switch s {
     case .pilots: return pilots.count
-    case .drafts: return drafters.count
     case .waiting: return sections(for: .waiting).filter { !$0.dim }.reduce(0) { $0 + $1.rows.count }
     default: return topics.filter { ScopeRules.inScope(s, $0) }.count
     }
   }
 
-  var scopeAgents: [EngineAgent] { scope == .pilots ? pilots : scope == .drafts ? drafters : [] }
+  var scopeAgents: [EngineAgent] { scope == .pilots ? pilots : [] }
 
   // The rail and G: the space's tab, opened or brought to the front; the other tabs stay. Tickets' views (Non lus,
   // En cours, À faire) are one tab: picking one changes its view.
@@ -215,12 +214,12 @@ extension IDEModel {
 
   // MARK: archiving
 
-  // The pilot or draft ⌘⌫ archives: the one on screen, or the row under the cursor in Pilotes and Brouillons.
+  // The pilot ⌘⌫ archives: the one on screen, or the row under the cursor in Pilotes.
   var archivable: Int? {
     switch page {
     case .pilot(let id): id // a pilot, a draft or an assistant conversation
     case .ticket, .settings, .network: nil
-    case .space: scope == .pilots || scope == .drafts ? pilotCursor : nil
+    case .space: scope == .pilots ? pilotCursor : nil
     }
   }
 
@@ -276,6 +275,19 @@ extension IDEModel {
   var brief: DailyBrief { DailyBrief.make(topics: topics, agents: ballAgents, seen: seen) }
 
   var onAssistant: Bool { isAssistant(page) }
+
+  // A message for Crew, sent in its conversation (made if none), which comes in front.
+  func askAssistant(_ text: String) {
+    let brief = brief.text
+    Task {
+      do {
+        let id = try await engine.assistant(brief: brief)
+        try await engine.send(id, text, brief: brief)
+        await refreshAgents()
+        open(page: .pilot(id))
+      } catch { flash(error.localizedDescription) }
+    }
+  }
 
   // ⌘J: the conversation the user last used (made if none), the composer ready.
   func openAssistant() {
@@ -563,7 +575,7 @@ extension IDEModel {
       case .pilot(let id):
         if isAssistant(p) { return nil }
         if let o = origins[p] { p = o; continue }
-        return agent(id)?.kind == "tickets" ? .drafts : .pilots
+        return .pilots
       case .settings, .network: return nil // the gear (or the orbit) is lit instead
       }
     }
@@ -615,7 +627,7 @@ extension IDEModel {
 
   // The cursor on a row of the list: the one asked for, else the one it is on, else the first.
   func placeCursor(preferring c: Int? = nil) {
-    if scope == .pilots || scope == .drafts {
+    if scope == .pilots {
       if !scopeAgents.contains(where: { $0.id == pilotCursor }) { pilotCursor = scopeAgents.first?.id }
       return
     }
@@ -728,7 +740,7 @@ extension IDEModel {
 
   // The space's table: J / K move a cursor, ↵ opens its row in a tab, Espace shows it beside the table.
   func moveCursor(_ d: Int) {
-    if scope == .pilots || scope == .drafts {
+    if scope == .pilots {
       let list = scopeAgents
       guard !list.isEmpty else { return }
       let i = list.firstIndex { $0.id == pilotCursor } ?? -1
@@ -742,7 +754,7 @@ extension IDEModel {
   }
 
   func openCursor() {
-    if scope == .pilots || scope == .drafts {
+    if scope == .pilots {
       if let id = pilotCursor { open(page: .pilot(id)) }
     } else if let id = selectedTopic, flat.contains(where: { $0.topic.id == id }) {
       openTicket(id, toRequest: scope == .waiting)
@@ -777,7 +789,7 @@ extension IDEModel {
     if onSpace {
       switch e.keyCode {
       case 36, 76: openCursor(); return true
-      case 49: if scope != .pilots, scope != .drafts, selectedTopic != nil { peek.toggle() }; return true
+      case 49: if scope != .pilots, selectedTopic != nil { peek.toggle() }; return true
       case 53 where peek: peek = false; return true
       default: break
       }

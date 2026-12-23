@@ -100,6 +100,21 @@ const gh = (url) => new Promise((resolve, reject) =>
 // onPushed({ topic_id, url, number, sha }): an open, ready PR on a new commit since the last read (once per commit): the
 // engine asks its reviewer again (settings, github.rereview), as a PR watch loop would after each push.
 // Agents no longer watch their CI themselves: these wake them (engine ciRed, ciGreen, prFeedback).
+// What changed on a PR between two reads, the most telling first; null: nothing worth a line. before null: first read.
+export const prEvent = (before, s) => {
+  if (!before) return null;
+  if (s.state !== before.state && ["merged", "closed"].includes(s.state)) return s.state;
+  if (s.state === "open" && before.state === "open" && before.draft && !s.draft) return "ready";
+  if (s.state === "open" && before.state !== "open" && before.state != null) return "opened";
+  if (s.review !== before.review && ["approved", "changes"].includes(s.review)) return s.review;
+  if (s.feedback && before.feedback_at != null && s.feedback.at > before.feedback_at) return `feedback:${s.feedback.by}`;
+  if (s.checks !== before.checks || (s.head && s.head !== before.head && s.checks !== "pending")) {
+    if (s.checks === "fail") return "ci_red";
+    if (s.checks === "pass" && before.checks !== "pass") return "ci_green";
+  }
+  return null;
+};
+
 export const createPrWatch = ({ db, read = gh, now = () => new Date().toISOString(), onMerged = () => {}, onOpened = () => {}, onRed = () => {}, onGreen = () => {}, onFeedback = () => {}, onPushed = () => {} }) => {
   const due = () => db.prepare(`SELECT p.url FROM prs p JOIN topics t ON t.id = p.topic_id
     WHERE p.state IS NULL OR p.state = 'open' OR t.state NOT IN ('done', 'ignored') ORDER BY p.created_at DESC LIMIT 30`).all();
@@ -125,8 +140,10 @@ export const createPrWatch = ({ db, read = gh, now = () => new Date().toISOStrin
     for (const { url } of urls) {
       try {
         const s = parse(await read(url));
-        const before = db.prepare("SELECT state, draft, topic_id, number, checks, head, checked_at, feedback_at FROM prs WHERE url = ?").get(url);
+        const before = db.prepare("SELECT state, draft, topic_id, number, checks, review, head, checked_at, feedback_at FROM prs WHERE url = ?").get(url);
         save.run(s.title, s.state, s.draft, s.checks, s.review, s.head, s.feedback?.at ?? "", now(), url);
+        const event = prEvent(before?.checked_at ? before : null, s);
+        if (event) db.prepare("UPDATE prs SET event = ?, event_at = ? WHERE url = ?").run(event, event.startsWith("feedback:") ? s.feedback.at : now(), url);
         if (s.state === "merged" && before?.state && before.state !== "merged") {
           merged.push({ topic_id: before.topic_id, url, number: before.number });
         }

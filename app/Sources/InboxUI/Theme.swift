@@ -87,6 +87,7 @@ public enum Ink {
     case "new_ticket": return ("plus.square", soft)
     case "manual": return ("pencil", soft)
     case "agent": return ("terminal", cyan)
+    case "notification": return ("bell", blueLight)
     default: return ("circle", soft)
     }
   }

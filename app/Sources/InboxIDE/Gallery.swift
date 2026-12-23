@@ -51,6 +51,21 @@ extension IDEModel {
     show(s.agentId)
   }
 
+  // An agent's conversation at a moment (a notification's mark): its ticket's tab, the agent, scrolled to it.
+  func showMoment(agent id: Int, seq: Int?) {
+    guard let t = agent(id)?.topicId else { return }
+    if let seq { jump[id] = seq }
+    open(page: .ticket(t))
+    show(id)
+  }
+
+  func loadNotices(_ topic: Int) async {
+    if let n = try? await engine.notices(topic: topic), n != notices[topic] { notices[topic] = n }
+  }
+  func loadAgentNotices(_ agent: Int) async {
+    if let n = try? await engine.notices(agent: agent), n != agentNotices[agent] { agentNotices[agent] = n }
+  }
+
   // The agent that took it, by its tab's name (an agent no longer listed: from the shot's own fields).
   func shotAgent(_ s: Shot) -> String {
     if let a = agent(s.agentId) { return title(a) }

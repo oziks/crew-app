@@ -61,7 +61,7 @@ enum SelfTest {
               model.ticketDraft?.text = arg == 1
                 ? "Sacha, retours de la démo :\n- le sélecteur de record ne propose que les variables\n- l’icône LinkedIn est bleue au lieu de grise\n- export CSV : les accents disparaissent"
                 : "Export CSV coupe les accents"
-            case "scope": // Inbox IDE 2: the rail's scope, by its place (0 T'attend … 6 Brouillons)
+            case "scope": // Inbox IDE 2: the rail's scope, by its place (0 À moi … 5 Pilotes)
               model.setScope(Scope.allCases[min(arg, Scope.allCases.count - 1)])
             case "page": // Inbox IDE 2: a ticket in its tab
               if let t = model.topics.first(where: { $0.id == arg }) { model.open(page: .ticket(t.id)) }
@@ -268,9 +268,9 @@ enum SelfTest {
       // its actions run and it is marked applied. The card is written in the test inbox (no model runs here).
       do {
         let saved = (model.pages, model.page)
-        // The Crew pill, right after the traffic lights: a real click opens the assistant, which takes no tab.
-        if let w = window(), let content = w.contentView {
-          let at = NSPoint(x: 84 + 30, y: content.frame.height - Bar2.lights)
+        // Crew at the top of the rail: a real click opens the assistant, which takes no tab.
+        if let w = window(), let content = w.contentView, RailCrew.frame != .zero {
+          let at = NSPoint(x: RailCrew.frame.midX, y: content.frame.height - RailCrew.frame.midY)
           for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
             if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                           windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
@@ -279,9 +279,9 @@ enum SelfTest {
             try? await Task.sleep(for: .milliseconds(60))
           }
           for _ in 0..<60 where !model.onAssistant { try? await Task.sleep(for: .milliseconds(50)) }
-          check("a click on the Crew pill opens the assistant", model.onAssistant, model.page)
+          check("a click on Crew in the rail opens the assistant", model.onAssistant, model.page)
           check("the assistant has no tab in the row", model.onAssistant && !model.tabPages.contains(model.page) && model.pages == saved.0, (model.page, model.pages))
-          snap("crew-pill")
+          snap("crew-rail")
           model.go(saved.1)
           check("leaving it, the tab it was opened over is in front again", !model.onAssistant && model.page == saved.1, model.page)
           window()?.makeFirstResponder(nil)
@@ -822,25 +822,6 @@ enum SelfTest {
           sql("UPDATE agents SET status = 'ended' WHERE cwd = '/tmp/asktab'")
           await model.refreshAgents()
         } else { check("an open ticket without agents to test the asking tab", false, "none in the test inbox") }
-      }
-      // ⌘⌫ on a draft's row archives it: its agent ends, it leaves Brouillons. A throwaway draft of the test inbox.
-      if let db = ProcessInfo.processInfo.environment["NOTION_INBOX_DB"] {
-        let p = Process(), out = Pipe()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
-        p.arguments = [db, "INSERT INTO agents (topic_id, kind, session_id, host, cwd, status, started_at, status_at) VALUES (NULL, 'tickets', lower(hex(randomblob(16))), 'engine', '/tmp', 'input', strftime('%Y-%m-%dT%H:%M:%fZ'), strftime('%Y-%m-%dT%H:%M:%fZ')) RETURNING id"]
-        p.standardOutput = out
-        try? p.run(); p.waitUntilExit()
-        let made = Int(String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
-        check("a throwaway draft in the test inbox", made != nil, "insert failed")
-        if let id = made {
-          await model.refreshAgents()
-          model.setScope(.drafts); model.pilotCursor = id
-          window()?.makeFirstResponder(nil)
-          await key("\u{8}", 51, .command)
-          for _ in 0..<40 where model.agent(id)?.status != "ended" { try? await Task.sleep(for: .milliseconds(100)) }
-          check("⌘⌫ on a draft archives it: it ends and leaves Brouillons", model.agent(id)?.status == "ended" && !model.drafters.contains { $0.id == id },
-                model.agent(id)?.status as Any)
-        }
       }
       // The screenshot gallery, on a ticket whose agents took some: Espace opens the viewer on the newest, → the next,
       // ↵ the agent's conversation at that moment, Esc closes.

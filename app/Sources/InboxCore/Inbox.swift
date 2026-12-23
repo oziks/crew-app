@@ -41,6 +41,8 @@ public struct PR: Decodable, Hashable {
   public var review: String? // approved | changes | required
   public var loop: Bool? // a PR watch loop (ticket-action.sh pr-event) follows it right now
   public var loopEvent: String?
+  public var event: String? // its last change seen (engine/prs.mjs): merged, closed, ready, opened, approved, changes, ci_red, ci_green, feedback:<who>
+  public var eventAt: String?
 
   public init(number: Int, url: String, title: String? = nil, state: String? = nil, draft: Bool? = nil, checks: String? = nil,
               review: String? = nil, loop: Bool? = nil, loopEvent: String? = nil) {
@@ -101,6 +103,7 @@ public struct Topic: Decodable, Identifiable, Hashable {
   public var people: [String]? // everyone on it: creator and every people property (Dev, Owners, PM…)
   public var pilot: Int? // a pilot's own ticket: the pilot's agent id (no Notion page behind it)
   public var heldBy: Int? // the ticket of the live pilot whose queue holds this one
+  public var seenAt: String? // when the user last read it in Crew: what came after is new
 
   public init(id: Int, title: String, state: String = "triaged", section: String = "todo", unread: Bool = false,
               kind: String = "comment", minutes: Int = 0, notionStatus: String = "", notionClosed: Bool = false,
@@ -166,8 +169,9 @@ public struct Entry: Hashable {
   public var date: Date?
   public var kind: String
   public var detail: String
+  public var who: String? // who made it, when the poller knew: "<kind>@<name>: …"
 
-  public init(date: Date?, kind: String, detail: String) { self.date = date; self.kind = kind; self.detail = detail }
+  public init(date: Date?, kind: String, detail: String, who: String? = nil) { self.date = date; self.kind = kind; self.detail = detail; self.who = who }
 
   public static func parse(_ log: String) -> [Entry] {
     var out: [Entry] = []
@@ -175,9 +179,12 @@ public struct Entry: Hashable {
       let line = String(raw)
       if let (date, rest) = Self.stamped(line) {
         let kv = rest.split(separator: ":", maxSplits: 1)
-        let kind = kv.count > 1 ? String(kv[0]) : ""
+        let token = kv.count > 1 ? String(kv[0]) : ""
+        let at = token.firstIndex(of: "@")
+        let kind = at.map { String(token[..<$0]) } ?? token
+        let who = at.map { String(token[token.index(after: $0)...]) }.flatMap { $0.isEmpty ? nil : $0 }
         let detail = (kv.count > 1 ? String(kv[1]) : rest).trimmingCharacters(in: .whitespaces)
-        out.append(Entry(date: date, kind: kind, detail: detail))
+        out.append(Entry(date: date, kind: kind, detail: detail, who: who))
       } else if !out.isEmpty {
         out[out.count - 1].detail += "\n" + line
       }
@@ -237,6 +244,12 @@ public enum Clock {
   public static func relative(_ minutes: Int, capital: Bool = false) -> String {
     let s = minutes < 1 ? tr("à l’instant") : tr("il y a %@", age(minutes))
     return capital ? s.prefix(1).uppercased() + s.dropFirst() : s
+  }
+
+  // "14:07", local time.
+  public static func hourMinute(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
   }
 
   public static func ago(_ date: Date?, now: Date = Date()) -> String {

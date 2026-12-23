@@ -78,7 +78,7 @@ extension IDEModel {
 
   static var spacePlaces: [Palette.Place] { Scope.allCases.map { s in
     let words: [Scope: String] = [.waiting: "t'attend attend waiting", .later: "rappels later reminders", .prs: "pull requests",
-                                  .pilots: "piloter depiler pilots queue", .drafts: "nouveaux tickets drafts new"]
+                                  .pilots: "piloter depiler pilots queue"]
     return Palette.Place(target: .space(s.rawValue), title: s.title, detail: s.isTickets ? "Tickets" : "",
                          words: (s.isTickets ? "tickets " : "") + (words[s] ?? ""), symbol: s.symbol)
   } + [Palette.Place(target: .space("network"), title: "Network", detail: "", words: "reseau graphe live agents carte network graph map", symbol: "circle.hexagonpath")] }

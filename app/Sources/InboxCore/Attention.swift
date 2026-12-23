@@ -11,6 +11,8 @@ public enum Attention {
     public var title: String
     public var line: String
     public var stamp = "" // a Notion event's or a reminder's time: a new comment on a ticket already unread is news too
+    public var agentId: Int? = nil // the agent that set it off, and the moment of its conversation (the history's mark)
+    public var seq: Int? = nil
     // The same ticket for another reason, or a newer event, is news again.
     public var key: String { "\(id):\(why.rawValue):\(stamp)" }
   }
@@ -19,7 +21,16 @@ public enum Attention {
     topics.compactMap { t in
       guard let b = BallRules.of(t, agents: agents, seen: seen), b.ball == .me, notifies.contains(b.why) else { return nil }
       let stamp = [.notion, .reminder, .followUp].contains(b.why) ? String(t.log.split(separator: "\n").last { $0.first?.isNumber == true }?.prefix(24) ?? "") : ""
-      return Entry(id: t.id, why: b.why, title: t.bareTitle, line: BallRules.line(t, why: b.why, agents: agents), stamp: stamp)
+      let mine = agents.filter { $0.topicId == t.id && $0.status != "ended" }
+      let by: EngineAgent? = switch b.why {
+      case .request: mine.first { !$0.pending.isEmpty }
+      case .proposal: mine.first { !$0.openProposals.isEmpty }
+      case .failed: mine.first { $0.status == "failed" }
+      case .question: BallRules.asker(t, agents: agents)
+      default: nil
+      }
+      return Entry(id: t.id, why: b.why, title: t.bareTitle, line: BallRules.line(t, why: b.why, agents: agents), stamp: stamp,
+                   agentId: by?.id, seq: by?.lastSeq)
     }
   }
 

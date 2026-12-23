@@ -57,6 +57,10 @@ public struct Activity: Identifiable, Equatable {
   public var body: String?
   public var agent: Agent?
 
+  public init(id: String, date: Date?, kind: String, headline: String, body: String? = nil, agent: Agent? = nil) {
+    (self.id, self.date, self.kind, self.headline, self.body, self.agent) = (id, date, kind, headline, body, agent)
+  }
+
   // The words of InboxUI's RankLook, lowercased, for a headline.
   public static func rankLabel(_ rank: Int) -> String {
     switch rank { case 5: return AgentState.needsOk.label; case 4: return AgentState.failed.label; case 3: return AgentState.working.label; case 2: return AgentState.open.label; default: return AgentState.paused.label }

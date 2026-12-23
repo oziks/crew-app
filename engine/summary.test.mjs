@@ -74,3 +74,9 @@ test("an unknown ticket is a 404", () => {
   const { s } = setup();
   assert.throws(() => s.get(9), (e) => e.status === 404);
 });
+
+test("a log line may say who: kind@who, read back with its name before the text", () => {
+  const e = entries("2026-12-23T10:00:00.000Z status@Vincent Mazza: Statut de ton ticket, Status : A → B\n2026-12-23T11:00:00.000Z manual: Ajouté");
+  assert.deepEqual(e.map((x) => [x.kind, x.who ?? null]), [["status", "Vincent Mazza"], ["manual", null]]);
+  assert.match(e[0].text, /^Vincent Mazza · Statut/);
+});

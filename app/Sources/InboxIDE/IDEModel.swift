@@ -29,6 +29,8 @@ final class IDEModel {
   var questionOther: [String: [Int: String]] = [:] // per request, the answer typed instead
   var notes: [Int: String] = [:] // the user's context per ticket, as the engine keeps it
   var shots: [Int: [Shot]] = [:] // per ticket, its agents' screenshots, newest first (Gallery.swift)
+  var notices: [Int: [Notice]] = [:] // per ticket, the notifications that named it (its history's marks)
+  var agentNotices: [Int: [Notice]] = [:] // per agent, the ones it set off (marks in its conversation)
   var branches: [Int: BranchState] = [:] // per ticket, its agent's branch while it has no PR (engine GET /topics/:id/branch)
   var viewer: ShotViewing? // the screenshot shown full size over the window
   var slide: [Int: String] = [:] // per ticket, the side column's slide scrolled to this screenshot
@@ -68,7 +70,7 @@ final class IDEModel {
   var spaces: [Scope: SpaceState] = [:] // each space's list as left, while another tab is in front
   var beforeAssistant: Page? // the tab the assistant was opened over: ⌘W and Esc go back to it
   var peek = false // Espace: the cursor's ticket beside the table
-  var pilotCursor: Int? // the cursor in Pilotes and Brouillons
+  var pilotCursor: Int? // the cursor in Pilotes
   var ticketsView: Scope = .doing // the Tickets page's last view
   var blurSearch = 0
 
@@ -592,7 +594,6 @@ final class IDEModel {
   static let lastBase = "newTicketBase"
 
   // Agents drafting tickets from a text: the live ones, and the one shown.
-  var drafters: [EngineAgent] { agents.filter { $0.kind == "tickets" && ($0.status != "ended" || $0.id == selectedPilot) } }
 
   func openNewTicket() {
     paletteOpen = false
@@ -607,18 +608,15 @@ final class IDEModel {
     }
   }
 
-  // A title: the ticket now, then opened. A longer text: the drafting agent, shown; it creates nothing before a go.
+  // A title: the ticket now, then opened. A longer text: to Crew, which cuts it into a numbered draft and creates
+  // nothing before the user's go (its MCP rules), in the conversation they are used to.
   func submitNewTicket() {
     guard let d = ticketDraft else { return }
     let text = d.text.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !text.isEmpty else { return }
     if NewTicket.isDraft(text) {
       ticketDraft = nil
-      flash(tr("L’agent découpe ton texte en tickets…"))
-      Task {
-        do { let id = try await engine.draftTickets(text); await refreshAgents(); focusPilot(id) }
-        catch { flash(error.localizedDescription) }
-      }
+      askAssistant(tr("Découpe ce texte en tickets Notion : montre-moi le brouillon, ne crée rien avant mon go.") + "\n\n" + text)
       return
     }
     guard let base = d.base else { flash(tr("Choisis une base")); return }

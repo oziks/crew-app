@@ -39,9 +39,12 @@ public struct KindIcon: View {
 public struct ActivityRow: View {
   var item: Activity
   var last: Bool
+  var marks: [Notice]
   var open: () -> Void
   @State private var hover = false
-  public init(item: Activity, last: Bool, open: @escaping () -> Void) { self.item = item; self.last = last; self.open = open }
+  public init(item: Activity, last: Bool, marks: [Notice] = [], open: @escaping () -> Void) {
+    self.item = item; self.last = last; self.marks = marks; self.open = open
+  }
 
   public var body: some View {
     HStack(alignment: .top, spacing: 12) {
@@ -70,12 +73,40 @@ public struct ActivityRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Ink.fill))
         }
+        ForEach(marks) { NoticeMark(notice: $0) }
       }
       .padding(.bottom, last ? 0 : 14)
     }
     .contentShape(Rectangle())
     .onHover { hover = $0 && item.agent != nil }
     .onTapGesture { open() }
+  }
+}
+
+// A notification's mark under the step that set it off: where it went and when; a click shows what it said.
+public struct NoticeMark: View {
+  var notice: Notice
+  @State private var open = false
+  public init(notice: Notice) { self.notice = notice }
+  public var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Button { withAnimation(.easeOut(duration: 0.15)) { open.toggle() } } label: {
+        HStack(spacing: 5) {
+          Image(systemName: notice.mac.hasPrefix("failed") ? "bell.slash" : "bell").font(.system(size: 10, weight: .semibold))
+          Text(verbatim: notice.mark).font(.system(size: 11.5, weight: .medium))
+        }
+        .foregroundStyle(notice.mac.hasPrefix("failed") ? Ink.red : Ink.blueLight)
+        .padding(.horizontal, 7).frame(height: 20)
+        .background(Capsule().fill(Ink.fill))
+        .contentShape(Capsule())
+      }
+      .buttonStyle(.plain)
+      .help(tr("Ce que la notification a dit"))
+      if open {
+        Text(notice.title + (notice.body.isEmpty ? "" : "\n" + notice.body)).font(.system(size: 12)).foregroundStyle(Ink.muted)
+          .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+      }
+    }
   }
 }
 

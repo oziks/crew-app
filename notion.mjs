@@ -155,6 +155,9 @@ const migrate = (db) => {
   if (!columns(db, "prs").includes("head")) db.exec("ALTER TABLE prs ADD COLUMN head TEXT;");
   // The newest review or comment someone else left on the PR (engine/prs.mjs): "" once read with none, so the next one wakes.
   if (!columns(db, "prs").includes("feedback_at")) db.exec("ALTER TABLE prs ADD COLUMN feedback_at TEXT;");
+  // The PR's last change seen (engine/prs.mjs): when, and what (opened, ready, merged, closed, ci_red, ci_green,
+  // approved, changes, feedback:<who>), for the inbox's « Dernière action ».
+  if (!columns(db, "prs").includes("event_at")) db.exec("ALTER TABLE prs ADD COLUMN event_at TEXT; ALTER TABLE prs ADD COLUMN event TEXT;");
   // A PR event told to a ticket's agent (engine ciRed, ciGreen, prFeedback): once per PR and key. A red CI's key is its
   // head commit; a green one's "green:<sha>"; a review or comment's "feedback:<its time>".
   db.exec("CREATE TABLE IF NOT EXISTS ci_told (url TEXT NOT NULL, sha TEXT NOT NULL, agent_id INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY (url, sha));");
@@ -313,8 +316,23 @@ export const topicOfPage = (db, pageId) => db.prepare("SELECT * FROM topics WHER
 // solved…) is logged; anything new (a comment, a mention, an assignment, a reopening) brings that same topic back to
 // do, unread, with its history, PRs and agents. state opens the topic elsewhere than to do (ignored, for a muted
 // author): such a batch never reopens a closed one.
+// A log line: "<time> <kind>: <detail>", or "<time> <kind>@<who>: <detail>" when who made it is known (a name).
+export const logLine = (now, e) => `${now} ${e.kind}${e.who ? `@${String(e.who).replace(/[:\n]/g, " ").trim()}` : ""}: ${e.detail}`;
+
+// Notion user id → name, from the people table, else one Notion read kept there. null: unknown.
+export const personName = async (db, notion, id) => {
+  if (!id) return null;
+  const row = db.prepare("SELECT name, checked_at FROM people WHERE id = ?").get(id);
+  if (row?.name) return row.name;
+  if (row) return null; // tried already: refreshPeople tries again after a week
+  let name = null;
+  try { name = (await notion(`users/${id}`)).name || null; } catch { /* no access */ }
+  db.prepare("INSERT INTO people (id, name, checked_at) VALUES (?, ?, datetime('now')) ON CONFLICT(id) DO UPDATE SET name = excluded.name, checked_at = excluded.checked_at").run(id, name);
+  return name;
+};
+
 export const recordTopic = (db, { page, title, url, events, now, state = "triaged" }) => {
-  const lines = events.map((e) => `${now} ${e.kind}: ${e.detail}`).join("\n");
+  const lines = events.map((e) => logLine(now, e)).join("\n");
   const kinds = [...new Set(events.map((e) => e.kind))];
   const last = events.at(-1).kind;
   const silent = events.every((e) => e.silent);

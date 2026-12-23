@@ -1,7 +1,7 @@
 // One Notion poll: pages edited since the last poll, diffed against their snapshot, events stored as topics.
 // Shared by the poller daemon (poller.mjs) and its tests; notify is told about each topic that needs the user.
 import { detect, title } from "./detect.mjs";
-import { freshComments, isMutedAuthor, recordTopic, refreshParents, refreshPeople, syncTopicStatus } from "./notion.mjs";
+import { freshComments, isMutedAuthor, personName, recordTopic, refreshParents, refreshPeople, syncTopicStatus } from "./notion.mjs";
 
 export const createPoller = ({ db, notion, userId, watchedDbs = [], squad, notify = () => {}, now = () => new Date().toISOString() }) => {
   const getMeta = (k) => db.prepare("SELECT v FROM meta WHERE k = ?").get(k)?.v;
@@ -35,7 +35,7 @@ export const createPoller = ({ db, notion, userId, watchedDbs = [], squad, notif
       return;
     }
     const topicId = recordTopic(db, { page, title: title(page), url: page.url, events, now: at });
-    if (!events.every((e) => e.silent)) notify({ topicId, title: title(page), url: page.url, events, mine });
+    if (!events.every((e) => e.silent)) notify({ topicId, title: title(page), url: page.url, events, mine, at });
   };
 
   return async () => {
@@ -58,7 +58,10 @@ export const createPoller = ({ db, notion, userId, watchedDbs = [], squad, notif
         squad,
       });
       db.prepare("INSERT INTO pages (id, snapshot) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET snapshot = excluded.snapshot").run(page.id, JSON.stringify(snapshot));
-      if (events.length && !seeding) record(page, events, mine);
+      if (events.length && !seeding) {
+        for (const e of events) if (e.by) e.who = await personName(db, notion, e.by);
+        record(page, events, mine);
+      }
       syncTopicStatus(db, page.id, snapshot);
     }
     await refreshParents(db, notion, title);

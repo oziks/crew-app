@@ -436,22 +436,25 @@ public enum TranscriptItem: Identifiable, Equatable, Sendable {
     }
   }
 
-  // Three tool calls or more in a row fold into one block (a line that opens); fewer stay as they are.
+  // The tool calls between two messages fold into one block (a line that opens): any run with a shell command, or
+  // three calls or more; one or two reads stay as their quiet rows. A failed command never hides: it breaks the run
+  // and shows whole. (Shell commands used to stay in sight as in a terminal: 78 % of a conversation's height.)
   public static func blocks(_ items: [TranscriptItem], fold: Int = 3) -> [TranscriptBlock] {
     var out: [TranscriptBlock] = []
     var run: [TranscriptItem] = []
     func flush() {
-      if run.count >= fold { out.append(.tools(run)) } else { out += run.map { .item($0) } }
+      if run.count >= fold || run.contains(where: \.isCommand) { out.append(.tools(run)) } else { out += run.map { .item($0) } }
       run = []
     }
-    // Shell commands never fold: they stay in sight as in a terminal. Reads, searches and edits do.
     for item in items {
-      if case .tool(_, _, "Bash", _, _, _) = item { flush(); out.append(.item(item)) }
+      if case .tool(_, _, "Bash", _, .failed, _) = item { flush(); out.append(.item(item)) }
       else if item.isTool { run.append(item) } else { flush(); out.append(.item(item)) }
     }
     flush()
     return out
   }
+
+  public var isCommand: Bool { if case .tool(_, _, "Bash", _, _, _) = self { return true }; return false }
 
   public var isTool: Bool { if case .tool = self { return true }; return false }
 

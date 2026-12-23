@@ -25,6 +25,7 @@ struct InboxIDEApp: App {
       DispatchQueue.main.async { MainActor.assumeIsolated { NetworkRender.run(to: dir) } }
     }
     if let i = args.firstIndex(of: "--render-last-said"), args.indices.contains(i + 1) { BoardRender.lastSaid(to: args[i + 1]) }
+    if let i = args.firstIndex(of: "--render-history"), args.indices.contains(i + 2), let id = Int(args[i + 1]) { BoardRender.history(id, to: args[i + 2]) }
     if let i = args.firstIndex(of: "--render-board"), args.indices.contains(i + 1) {
       let path = args[i + 1]
       DispatchQueue.main.async { MainActor.assumeIsolated { BoardRender.run(to: path) } }
@@ -182,24 +183,62 @@ enum Sample {
 // light then the dark look (<png> and <png>-dark.png), to check the board without a screen.
 @MainActor
 enum BoardRender {
+  // --render-history <ticket> <png>: a ticket's history with its notifications' marks, on the live inbox.
+  static func history(_ id: Int, to path: String) {
+    Task { @MainActor in
+      let model = IDEModel()
+      await model.refreshFeed(); await model.refreshAgents(); await model.loadNotices(id)
+      guard let t = model.topics.first(where: { $0.id == id }) else { exit(1) }
+      let notion = Activity.of(t, agents: false)
+      let placed = Notice.place(model.notices[id] ?? [], in: notion)
+      let history = (notion + placed.own.map { n in
+        Activity(id: "n\(n.id)", date: n.date, kind: "notification",
+                 headline: n.agentId.flatMap { a in model.agent(a).map { tr("Notifié · %@", model.title($0)) } } ?? tr("Notifié"),
+                 body: n.said(on: id))
+      }).sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }.prefix(8)
+      for (look, file) in [(NSAppearance.Name.aqua, path), (.darkAqua, path.replacingOccurrences(of: ".png", with: "-dark.png"))] {
+        let view = VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(history.enumerated()), id: \.element.id) { i, a in
+            let own = placed.own.first { "n\($0.id)" == a.id }
+            ActivityRow(item: a, last: i == history.count - 1, marks: own.map { [$0] } ?? placed.under[a.id] ?? []) {}
+          }
+        }.padding(32).frame(width: 640).background(Ink.bg)
+        NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
+          let r = ImageRenderer(content: view.environment(\.colorScheme, look == .darkAqua ? .dark : .light))
+          r.scale = 1.5
+          if let img = r.cgImage { try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: file)) }
+        }
+      }
+      exit(0)
+    }
+  }
   // --render-last-said <png>: the pinned last message above a conversation, light and dark.
   static func lastSaid(to path: String) {
     Task { @MainActor in
       let model = IDEModel()
       let items: [TranscriptItem] = [
         .text(seq: 2, text: "J’ai regardé le flux des notifications : le poller et les rappels passent par `osascript`, Crew n’a rien en propre."),
-        .tool(seq: 3, id: "a", name: "Bash", summary: "npm test", state: .ok, output: ""),
-        .text(seq: 4, text: "Les 242 tests passent. Je branche la notif de Crew et le journal côté moteur."),
+        .tool(seq: 3, id: "a", name: "Bash", summary: "git worktree add -q ../notion-inbox-fold -b feat/fold-commands master", state: .ok, output: ""),
+        .tool(seq: 5, id: "b", name: "Read", summary: "app/Sources/InboxCore/Engine.swift", state: .ok, output: ""),
+        .tool(seq: 6, id: "c", name: "Bash", summary: "swift run -q checks 2>&1 | grep -E \"FAIL|fold\"", state: .ok, output: "ok   commands between two messages fold"),
+        .tool(seq: 7, id: "d", name: "Bash", summary: "npm test", state: .failed, output: "# fail 1\nnot ok 12 - reminders: prod group"),
+        .tool(seq: 8, id: "e", name: "Bash", summary: "npm test -- engine/reminders.test.mjs", state: .ok, output: "# pass 12"),
+        .text(seq: 9, text: "Les 242 tests passent. Je branche la notif de Crew et le journal côté moteur."),
       ]
       let said = "aussi ce qui serait génial dans les vues prompt, que mon dernier message soit glué dans le header, et que je puisse cliquer dessus pour revenir le plus facilement dessus"
       for (look, file) in [(NSAppearance.Name.aqua, path), (.darkAqua, path.replacingOccurrences(of: ".png", with: "-dark.png"))] {
         let view = VStack(spacing: 0) {
           LastSaid(text: said) {}
           VStack(alignment: .leading, spacing: 14) {
-            ForEach(items) { ItemView(model: model, agentId: 0, item: $0) }
+            ForEach(TranscriptItem.blocks(items)) { b in
+              switch b {
+              case .item(let i): ItemView(model: model, agentId: 0, item: i)
+              case .tools(let t): ToolGroup(tools: t, root: nil)
+              }
+            }
           }.frame(maxWidth: IDEModel.measure).padding(24).frame(maxWidth: .infinity)
           Spacer()
-        }.frame(width: 900, height: 330).background(Ink.bg)
+        }.frame(width: 900, height: 420).background(Ink.bg)
         NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
           let r = ImageRenderer(content: view.environment(\.colorScheme, look == .darkAqua ? .dark : .light).environment(\.drawnStill, true))
           r.scale = 1.5
@@ -214,9 +253,10 @@ enum BoardRender {
     Task { @MainActor in
       await model.refreshFeed()
       await model.refreshAgents()
-      model.scope = .waiting
+      model.scope = ProcessInfo.processInfo.environment["RENDER_SCOPE"].flatMap(Scope.init(rawValue:)) ?? .waiting // RENDER_SCOPE=new: Non lus
       for (look, file) in [(NSAppearance.Name.aqua, path), (.darkAqua, path.replacingOccurrences(of: ".png", with: "-dark.png"))] {
-        let view = SpacePage(model: model).frame(width: 1320, height: 820).background(Ink.bg)
+        let view = HStack(spacing: 0) { Rail(model: model).frame(maxHeight: .infinity, alignment: .top).background(Ink.side); SpacePage(model: model) }
+          .frame(width: 1380, height: 820).background(Ink.bg)
         NSAppearance(named: look)!.performAsCurrentDrawingAppearance {
           let r = ImageRenderer(content: view.environment(\.colorScheme, look == .darkAqua ? .dark : .light).environment(\.drawnStill, true))
           r.scale = 1.5

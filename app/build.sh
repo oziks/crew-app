@@ -93,6 +93,7 @@ for OLD in "$HOME/Applications/Inbox IDE 2.app" "$HOME/Applications/Inbox IDE.ap
   fi
 done
 codesign --force -s - "$IDE2"
+touch "$IDE2" # a new date: macOS reads the icon again (Dock, notifications) instead of its cached one
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$IDE2"
 
 if [ "${1:-}" = install ]; then
