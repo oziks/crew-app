@@ -43,6 +43,7 @@ body {
   background: var(--bg);
 }
 img { max-width: 100%; height: auto; display: block; }
+picture { display: block; }
 a { color: var(--accent-text); text-decoration: none; }
 a:hover { text-decoration: underline; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
