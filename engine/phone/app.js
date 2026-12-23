@@ -33,7 +33,7 @@ const EN = {
   "Lire tout": "Read all",
   "Ce qu'il faut changer au plan (facultatif)": "What to change in the plan (optional)",
   "Pourquoi (facultatif)": "Why (optional)",
-  "Refuser": "Decline",
+  "Refuser": "Deny",
   "Approuver": "Approve",
   "Autoriser": "Allow",
   "Connexion au Mac…": "Connecting to the Mac…",
