@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew: your Notion tickets as an inbox, with a Claude agent per ticket</title>
+<meta name="description" content="Crew is an open-source macOS app that turns your Notion tickets into an inbox and runs a Claude agent per ticket.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon.png" alt="">Crew</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="index.html" aria-current="page">Home</a></li>
+      <li><a href="features.html">Features</a></li>
+      <li><a href="install.html">Install</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="mcp.html">MCP tools</a></li>
+      <li><a href="faq.html">FAQ</a></li>
+      <li><a href="https://github.com/oziks/crew-app">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-text">
+        <img class="hero-icon" src="img/icon.png" alt="Crew icon" width="72" height="72">
+        <h1>Your Notion tickets as an inbox, with a Claude agent per ticket</h1>
+        <p class="lead">Crew is a macOS app. It watches the Notion databases you work in and shows only what changed for
+          you. From any ticket you can start an agent that analyses it, or fixes it on its own branch and opens the pull
+          request. Agents ask before anything that needs you, and what they wait on shows up in one place.</p>
+        <div class="actions">
+          <a class="btn primary" href="install.html">Install</a>
+          <a class="btn" href="features.html">See the features</a>
+          <a class="btn" href="https://github.com/oziks/crew-app">Source on GitHub</a>
+        </div>
+        <p class="note" style="margin-top:16px">Open source (MIT). macOS 15 or later. Agents run on your own Claude Code
+          login, through the Claude Agent SDK.</p>
+      </div>
+      <figure>
+        <div class="shot"><img src="img/board.webp" alt="Crew's board: tickets grouped by who holds the ball" width="1600" height="1000"></div>
+        <figcaption>Crew on its demo inbox (a fictional notes app called Tidy). "Mine" lists what waits for
+          you, by reason; on the right, the tickets waiting on someone, on an agent, on the release, or for later.</figcaption>
+      </figure>
+    </section>
+
+    <h2>What it does</h2>
+    <p>Each card links to its section in the features page.</p>
+    <div class="grid">
+      <a class="card" href="features.html#inbox"><h3>Inbox and board</h3><p>Only what changed for you in Notion, grouped by who holds the ball. "Mine" first.</p></a>
+      <a class="card" href="features.html#agents"><h3>An agent per ticket</h3><p>Analyse (read-only), fix (branch, test, PR) or a chat, each in its own git worktree.</p></a>
+      <a class="card" href="features.html#permissions"><h3>Permission cards</h3><p>Pushes, PRs, Notion writes and anything outside the worktree wait for your answer.</p></a>
+      <a class="card" href="features.html#memory"><h3>Memory and rules</h3><p>"Always allow" becomes a rule you can read and forget. Some actions are never learnt.</p></a>
+      <a class="card" href="features.html#browser"><h3>Browser checks</h3><p>Agents check their work in a test browser and attach the screenshots.</p></a>
+      <a class="card" href="features.html#pilots"><h3>Pilots</h3><p>A pilot takes a queue of tickets, plans them in waves, and starts one agent per ticket after your go.</p></a>
+      <a class="card" href="features.html#prs"><h3>PR follow-up</h3><p>A failing CI or a review comment goes back to the ticket's agent.</p></a>
+      <a class="card" href="features.html#reminders"><h3>Reminders</h3><p>Put a ticket aside until a date, until someone answers, or until its PRs are in production.</p></a>
+      <a class="card" href="features.html#panel"><h3>Panel <kbd class="k">⌥Space</kbd></h3><p>A Spotlight-like panel over the same inbox, from any app.</p></a>
+      <a class="card" href="features.html#search"><h3>Search <kbd class="k">⌘K</kbd></h3><p>Go to or do anything: tickets, agents, actions, settings, with filters.</p></a>
+      <a class="card" href="features.html#assistant"><h3>Assistant</h3><p>Ask questions about your inbox; it proposes actions as cards.</p></a>
+      <a class="card" href="features.html#phone"><h3>Phone</h3><p>A small web app on your Wi-Fi to answer what agents wait on.</p></a>
+      <a class="card" href="features.html#notifications"><h3>Notifications</h3><p>A macOS notification when a ticket comes back to you, once.</p></a>
+      <a class="card" href="features.html#network"><h3>Network view</h3><p>The agents, Notion and GitHub talking, live.</p></a>
+      <a class="card" href="features.html#language"><h3>English or French</h3><p>The app's language and the agents' language are set apart.</p></a>
+      <a class="card" href="mcp.html"><h3>Claude Code (MCP)</h3><p>Your inbox in any Claude Code session: list, move, remind, draft tickets.</p></a>
+    </div>
+
+    <h2>How it is built</h2>
+    <p>Four local parts, all on your Mac:</p>
+    <ul>
+      <li><strong>The poller</strong> reads the Notion pages changed in your workspace every minute and records what
+        concerns you in a local SQLite file.</li>
+      <li><strong>The engine</strong> runs the agents through the Claude Agent SDK, one session per agent, in a git
+        worktree per ticket.</li>
+      <li><strong>The apps</strong> (SwiftUI): Crew and the Inbox Panel, which read the inbox and talk to the engine.</li>
+      <li><strong>The MCP server</strong> gives Claude Code sessions access to your inbox.</li>
+    </ul>
+    <p>Nothing is written to Notion, your code's remote or GitHub without your explicit go.
+      <a href="faq.html">Limits and data</a>.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Crew · MIT license · <a href="https://github.com/oziks/crew-app">github.com/oziks/crew-app</a></span>
+    <span>Not affiliated with Notion or Anthropic.</span>
+  </div>
+</footer>
+</body>
+</html>

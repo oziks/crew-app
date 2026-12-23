@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Features · Crew</title>
+<meta name="description" content="What each part of Crew does, when to use it, and its shortcut.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon.png" alt="">Crew</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="features.html" aria-current="page">Features</a></li>
+      <li><a href="install.html">Install</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="mcp.html">MCP tools</a></li>
+      <li><a href="faq.html">FAQ</a></li>
+      <li><a href="https://github.com/oziks/crew-app">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap docs">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        <li><a href="#inbox">Inbox and board</a></li>
+        <li><a href="#agents">Ticket agents</a></li>
+        <li><a href="#permissions">Permission cards</a></li>
+        <li><a href="#memory">Memory and rules</a></li>
+        <li><a href="#browser">Browser checks</a></li>
+        <li><a href="#pilots">Pilots</a></li>
+        <li><a href="#prs">PR follow-up</a></li>
+        <li><a href="#reminders">Reminders</a></li>
+        <li><a href="#panel">Panel</a></li>
+        <li><a href="#search">Search</a></li>
+        <li><a href="#assistant">Assistant</a></li>
+        <li><a href="#phone">Phone</a></li>
+        <li><a href="#notifications">Notifications</a></li>
+        <li><a href="#network">Network view</a></li>
+        <li><a href="#language">Language</a></li>
+        <li><a href="#shortcuts">Shortcuts</a></li>
+      </ul>
+    </nav>
+
+    <div>
+      <div class="page-head">
+        <h1>Features</h1>
+        <p class="lead">One section per part of Crew: what it does, when to use it, and how to reach it.</p>
+        <p class="note">Screenshots come from Crew's demo inbox: a fictional notes app (Tidy) and its fictional team. The demo
+          runs with the English interface; the app is also available in French.</p>
+      </div>
+
+      <section class="feature" id="inbox">
+        <h2>Inbox and board</h2>
+        <p>The poller reads the pages changed in the Notion databases you watch and keeps what concerns you: a ticket
+          assigned to you, a mention, a comment or a status change by someone else, a new ticket in your team. Your own
+          edits raise nothing. Each ticket becomes one topic, unread when a Notion event came after you last acted on
+          it.</p>
+        <p>The board groups topics by who holds the ball:</p>
+        <ul>
+          <li><strong>Mine</strong>: something waits for you (an agent's request or proposal, a question, a failing CI,
+            a reminder that is due, something new in Notion). The reason is shown on each card, most urgent first.</li>
+          <li><strong>Waiting on someone</strong>: you said who you wait on, and when to follow up.</li>
+          <li><strong>Agent working</strong>: an agent is working.</li>
+          <li><strong>To merge / release</strong>: a PR is in review, merged, or on its way to production.</li>
+          <li><strong>Later</strong>: a reminder holds the ticket until its date.</li>
+        </ul>
+        <p>Every column other than Mine has a date or a signal that brings the ticket back to Mine. The grouping is
+          derived, never stored: no ticket changes state because of it. Closing a ticket is something you do by hand.</p>
+        <div class="meta"><span><strong>When</strong>: the first thing to look at, several times a day.</span>
+          <span><strong>Keys</strong>: <kbd>⌘D</kbd> done, <kbd>⌘E</kbd> in progress, <kbd>⌘T</kbd> back to to-do, <kbd>⌘⌫</kbd> ignore, <kbd>⌘R</kbd> mark read, <kbd>⌘O</kbd> open in Notion</span></div>
+        <figure>
+          <div class="shot"><img src="img/board.webp" alt="The board with its columns" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>"Mine" on the demo inbox, grouped by reason; the other columns on the right.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="agents">
+        <h2>Ticket agents</h2>
+        <p>From a ticket you start a Claude agent (Claude Code, through the Claude Agent SDK). Each runs in its own git
+          worktree, created for the ticket from your repository, so agents never step on your working copy or on each
+          other.</p>
+        <ul>
+          <li><strong>Fix</strong>: reads the Notion page and the code, finds the cause, edits on a branch, runs the
+            tests, and proposes to push and open the PR. You can type one line of context before it starts. If you have
+            your own Claude Code command for fixes (for example <code>/ticket</code>), set <code>commands.fix</code> and
+            the agent starts with it.</li>
+          <li><strong>Analyse (read-only)</strong>: what is asked, the likely cause, a plan and a regression test, without
+            touching the code.</li>
+          <li><strong>Chat</strong>: a conversation about the ticket, in its worktree.</li>
+        </ul>
+        <p>Every turn ends with a short block: <strong>Done</strong> (what landed, with proof), <strong>In
+          progress</strong> (what still runs) and <strong>Next</strong> (the next step or the decision needed). On a long
+          session, <em>Start fresh</em> hands the ticket to a new agent with a short recap, to lighten its context.</p>
+        <div class="meta"><span><strong>When</strong>: a bug to fix, a ticket to understand before estimating it, a question about the code.</span>
+          <span><strong>Keys</strong>: <kbd>⌘F</kbd> fix, <kbd>⇧⌘F</kbd> new fix agent, <kbd>⇧⌘A</kbd> analyse, <kbd>⇧⌘N</kbd> chat, <kbd>⌘.</kbd> stop the agent, <kbd>⌘1</kbd>…<kbd>⌘9</kbd> ticket and agent tabs</span></div>
+        <figure>
+          <div class="shot"><img src="img/agent.webp" alt="A fix agent ending its turn with Done, In progress, Next, and a proposal card" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>A fix agent on a demo ticket: tests green, PR opened, its turn ends on Done / In progress / Next, then a proposal to check the fix in the browser.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="permissions">
+        <h2>Permission cards</h2>
+        <p>Agents work on their own inside the ticket's worktree: reading, editing, running tests, local git,
+          sub-agents. What leaves your machine or cannot be undone waits for you as a card: a push, a PR, a Notion,
+          Slack or other service write, a POST request, a delete or a write outside the worktree, <code>sudo</code>.
+          Plans and questions also come as cards.</p>
+        <p>Agents also make proposals ("Fix CI", "Check in the browser"): a card you apply or dismiss. Applied, the agent
+          goes on alone with the next logical step; dismissed, it does not propose it again.</p>
+        <div class="meta"><span><strong>When</strong>: whenever a ticket sits in Mine with "Needs your permission", "Question for you" or "Proposal to review".</span>
+          <span><strong>Where</strong>: in the agent's tab, where its context is, or on your phone.</span></div>
+        <figure>
+          <div class="shot"><img src="img/permission.webp" alt="An agent that found the cause, fixed it and waits before opening the PR" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>The fix agent named the cause, edited and tested; opening the PR waits for your "Continue". Nothing changes until you choose.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="memory">
+        <h2>Memory and rules</h2>
+        <p>On a held call you can answer <em>Always allow</em>: the call's kind becomes a rule, and the next calls of
+          that kind run without asking. Some kinds are never learnt, whatever you answer: force pushes, pushes to the
+          main branch, merges, deletes, Notion, Slack and mail writes, <code>sudo</code>.</p>
+        <p>An instruction you give an agent in passing ("from now on run the stack on port 3001", "don't touch the
+          Notion status anymore") is offered as a rule to keep, for agents of that kind or for every ticket agent.</p>
+        <div class="meta"><span><strong>Where</strong>: Settings (<kbd>⌘,</kbd>) › Memory and permissions, where every rule can be read and forgotten.</span></div>
+      </section>
+
+      <section class="feature" id="browser">
+        <h2>Browser checks</h2>
+        <p>Each agent has its own test browser. It opens and drives local pages on its own (your dev server,
+          <code>localhost</code>, <code>*.test</code> hosts); another site asks you first, and nothing is typed there
+          without you. Uploads and raw Playwright code always ask. Screenshots show inline in the conversation and stay
+          with the ticket while it lives.</p>
+        <p>You can log the test browser into a site once; the session is kept for the next agents. Set
+          <code>devUrl</code> to your app's local URL.</p>
+        <div class="meta"><span><strong>When</strong>: a UI fix to check before the PR, a bug to reproduce.</span>
+          <span><strong>Where</strong>: the "Check in the browser" card, Settings › Test browser.</span></div>
+        <figure>
+          <div class="shot"><img src="img/verify.webp" alt="An agent's browser steps and screenshots" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>The "Check in the browser" card applied: steps and screenshots inline.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="pilots">
+        <h2>Pilots</h2>
+        <p>A pilot takes several tickets and your intent in one line. It reads the queue, the Notion pages and the code,
+          and proposes waves so that two agents never edit the same area at the same time. After your go it starts one
+          agent per ticket, wave by wave. A pilot is a ticket itself: it sits on the board like the others. It does not
+          close tickets or write to Notion.</p>
+        <div class="meta"><span><strong>When</strong>: a batch of related tickets (an epic, a parent, a filter).</span>
+          <span><strong>Keys</strong>: filter the list, then <kbd>⇧⌘D</kbd>.</span></div>
+        <figure>
+          <div class="shot"><img src="img/pilot.webp" alt="A pilot proposing waves" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>A pilot on the demo's five export tickets: it read the queue, the Notion pages and the code, and proposes two waves before starting anything.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="prs">
+        <h2>PR follow-up</h2>
+        <p>Crew watches the PRs of your tickets on GitHub (through <code>gh</code>): checks, reviews, merge. When the CI
+          fails, it tells the ticket's agent, which isolates the failure and proposes a fix. Review comments go back to
+          the agent too. A PR merged on GitHub lands under "Merged, to close". You can tie a PR opened elsewhere to a
+          ticket (<code>link_pr</code> in the <a href="mcp.html#link_pr">MCP tools</a>).</p>
+        <p>Optional: <code>github.rereview</code> names a login (a review bot, a colleague) asked to review again after
+          each new commit.</p>
+        <div class="meta"><span><strong>When</strong>: automatically, once a ticket has a PR.</span>
+          <span><strong>Where</strong>: the ticket's right column, Settings › GitHub.</span></div>
+        <figure>
+          <div class="shot"><img src="img/ci.webp" alt="A failing CI fixed by the agent" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>The demo's CI goes red: the agent isolates the failing test and proposes "Fix CI". Applied, it pushes and the checks turn green.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="reminders">
+        <h2>Reminders</h2>
+        <p>Put a ticket aside without closing it. You write the reminder in one line, the when anywhere in it, and a
+          preview shows what Crew understood before <kbd>↵</kbd>. No hour means 10:00.</p>
+        <ul>
+          <li><strong>At a date</strong>: a day, an hour, or "in 2 hours".</li>
+          <li><strong>Waiting on someone</strong>: who you wait on, and when to follow up.</li>
+          <li><strong>In production</strong>: once the ticket's merged PRs are in production. On working days, from the
+            hour set in the settings, Crew reads a URL that answers the commit your production serves and compares it with
+            the PRs' merge commits in your local repository.</li>
+        </ul>
+        <p>Until it is due, the ticket waits in Later. Then it comes back unread with the reminder's text and a
+          notification. Nothing else happens: no status change, no command run.</p>
+        <p class="note">Type it in English or French: « tomorrow 10am follow up with Sam », « in prod: run the backfill »,
+          « waiting for Sam on the examples », « demain 10h », « en prod : lancer le backfill ».</p>
+        <div class="meta"><span><strong>Keys</strong>: <kbd>⇧⌘L</kbd> remind me, <kbd>⇧⌘E</kbd> waiting on someone.</span>
+          <span><strong>Settings</strong>: Settings › Reminders (<code>prod.url</code>, hour and days).</span></div>
+      </section>
+
+      <section class="feature" id="panel">
+        <h2>Panel</h2>
+        <p>A Spotlight-like panel over the same inbox, from any app. It has the same actions as the main window, with
+          the same keys. A ticket opens in Crew for anything that needs its context.</p>
+        <div class="meta"><span><strong>When</strong>: a quick look or a quick action without leaving what you are doing.</span>
+          <span><strong>Key</strong>: <kbd>⌥Space</kbd>.</span></div>
+      </section>
+
+      <section class="feature" id="search">
+        <h2>Search</h2>
+        <p>One field to go to or do anything: tickets, agents, the open ticket's actions, settings pages. Matches are
+          grouped and shown in bold. The list's search takes free words and filters, all required:</p>
+        <pre><code>pr:open  pr:none  agent:waiting,failed  -agent:any
+is:unread  is:todo  notion:closed  tag:export
+by:camille  people:sacha  parent:export  age:&gt;3d  #120</code></pre>
+        <p>A comma means "or", a leading <code>-</code> negates.</p>
+        <div class="meta"><span><strong>Keys</strong>: <kbd>⌘K</kbd> from anywhere, <kbd>↵</kbd> opens, <kbd>/</kbd> filters the list.</span></div>
+        <figure>
+          <div class="shot"><img src="img/search.webp" alt="The search palette with grouped results" width="1600" height="1000" loading="lazy"></div>
+          <figcaption><kbd>⌘K</kbd> with "export" typed, on the demo inbox.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="assistant">
+        <h2>Assistant</h2>
+        <p>Conversations about your inbox as a whole: what waits, what to do first, which tickets look alike. The
+          assistant reads; when it suggests an action (a reminder, an assignment, a pilot), it comes as a card you
+          apply. You can keep several conversations. Beside them, "Your day" lists what waits for you, computed from the inbox
+          without AI.</p>
+        <div class="meta"><span><strong>When</strong>: planning the day, triaging a pile, asking for a reminder in plain words.</span></div>
+        <figure>
+          <div class="shot"><img src="img/assistant.webp" alt="The assistant answering what to start with this morning" width="1600" height="1000" loading="lazy"></div>
+          <figcaption>"What do I start with this morning?" on the demo inbox, with "Your day" on the right.</figcaption>
+        </figure>
+      </section>
+
+      <section class="feature" id="phone">
+        <h2>Phone</h2>
+        <p>The engine serves a small web app on your Wi-Fi, to see your agents and answer what waits on you (a tool's
+          permission, a question, a plan) with its context. Nothing else goes through it: no agent started, no
+          setting, no card applied. You pair a phone with a QR code and a one-time code; Crew lists the paired phones
+          and removes one. Push notifications work once the app is installed on the home screen.</p>
+        <div class="meta"><span><strong>Where</strong>: Settings › Phone.</span>
+          <span><strong>Note</strong>: local network only (HTTPS with a local certificate authority from mkcert).</span></div>
+      </section>
+
+      <section class="feature" id="notifications">
+        <h2>Notifications</h2>
+        <p>A macOS notification when a ticket enters Mine, once, for a reason worth it: an agent's request, a failing
+          CI, a due reminder. A finished turn, a draft PR or a ticket left in progress stay on the board without a sound.
+          When Crew is not running, the poller and the reminders notify on their own.</p>
+      </section>
+
+      <section class="feature" id="network">
+        <h2>Network view</h2>
+        <p>A live graph of what talks to what: your inbox, the agents, Notion and GitHub. Useful to see at a glance
+          what runs and what each agent touches.</p>
+      </section>
+
+      <section class="feature" id="language">
+        <h2>Language</h2>
+        <p>Two settings, apart: the app's language (<code>language</code>) and the language agents talk to you in
+          (<code>aiLanguage</code>), English or French. The agents' instructions are English either way; the setting
+          only picks the language of what they say to you. Code, commits and PRs follow your repository's
+          conventions.</p>
+        <div class="meta"><span><strong>Where</strong>: Settings › General › Language, applied at once. A change of the agents' language reaches the next agent started.</span></div>
+      </section>
+
+      <section class="feature" id="shortcuts">
+        <h2>Shortcuts</h2>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Key</th><th>Action</th></tr></thead>
+            <tbody>
+              <tr><td><kbd>⌥Space</kbd></td><td>Open the panel from any app</td></tr>
+              <tr><td><kbd>⌘K</kbd></td><td>Search, go to or do anything</td></tr>
+              <tr><td><kbd>⌘F</kbd> / <kbd>⇧⌘F</kbd></td><td>Fix / new fix agent</td></tr>
+              <tr><td><kbd>⇧⌘A</kbd></td><td>Analyse (read-only)</td></tr>
+              <tr><td><kbd>⇧⌘N</kbd></td><td>Chat on the ticket</td></tr>
+              <tr><td><kbd>⇧⌘D</kbd></td><td>Pilot on the filtered tickets</td></tr>
+              <tr><td><kbd>⌘D</kbd></td><td>Done</td></tr>
+              <tr><td><kbd>⌘E</kbd> / <kbd>⌘T</kbd></td><td>In progress / back to to-do</td></tr>
+              <tr><td><kbd>⌘⌫</kbd></td><td>Ignore</td></tr>
+              <tr><td><kbd>⇧⌘L</kbd></td><td>Remind me…</td></tr>
+              <tr><td><kbd>⇧⌘E</kbd></td><td>Waiting on someone…</td></tr>
+              <tr><td><kbd>⌘R</kbd> / <kbd>⇧⌘R</kbd></td><td>Mark read / mark all read</td></tr>
+              <tr><td><kbd>⌘O</kbd></td><td>Open in Notion</td></tr>
+              <tr><td><kbd>⌘1</kbd>…<kbd>⌘9</kbd></td><td>The ticket, then its agents</td></tr>
+              <tr><td><kbd>⌘.</kbd></td><td>Stop the agent</td></tr>
+              <tr><td><kbd>⌘W</kbd></td><td>Close the tab</td></tr>
+              <tr><td><kbd>⌘,</kbd></td><td>Settings</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Crew · MIT license · <a href="https://github.com/oziks/crew-app">github.com/oziks/crew-app</a></span>
+    <span>Not affiliated with Notion or Anthropic.</span>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · Crew</title>
+<meta name="description" content="Requirements, the Notion integration, the guided setup and how to uninstall Crew.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon.png" alt="">Crew</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="features.html">Features</a></li>
+      <li><a href="install.html" aria-current="page">Install</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="mcp.html">MCP tools</a></li>
+      <li><a href="faq.html">FAQ</a></li>
+      <li><a href="https://github.com/oziks/crew-app">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap docs">
+    <nav class="toc" aria-label="On this page">
+      <p>On this page</p>
+      <ul>
+        <li><a href="#requirements">Requirements</a></li>
+        <li><a href="#notion">1. Notion integration</a></li>
+        <li><a href="#setup">2. Run the setup</a></li>
+        <li><a href="#open">3. Open Crew</a></li>
+        <li><a href="#services">Services and logs</a></li>
+        <li><a href="#update">Update</a></li>
+        <li><a href="#uninstall">Uninstall</a></li>
+      </ul>
+    </nav>
+
+    <div>
+      <div class="page-head">
+        <h1>Install</h1>
+        <p class="lead">Crew installs from its source with one script, which checks the tools, asks a few questions and
+          builds the apps on your Mac.</p>
+      </div>
+
+      <h2 id="requirements">Requirements</h2>
+      <ul>
+        <li>macOS 15 or later, with Xcode or its command line tools (Swift 6): <code>xcode-select --install</code></li>
+        <li>Node.js 22.5 or later (Crew uses <code>node:sqlite</code>)</li>
+        <li><a href="https://claude.com/claude-code">Claude Code</a>, logged in. Agents run on your Claude Code login
+          (subscription or API key), through the
+          <a href="https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk">Claude Agent SDK</a>, which is under
+          Anthropic's own terms.</li>
+        <li><a href="https://cli.github.com">GitHub CLI</a>, logged in: <code>gh auth login</code></li>
+        <li><code>jq</code> and <code>sqlite3</code> (both ship with macOS 15)</li>
+        <li>A Notion workspace where you can create an integration</li>
+        <li>A git repository for the agents to work in</li>
+      </ul>
+
+      <h2 id="notion">1. Create the Notion integration</h2>
+      <ol class="steps">
+        <li>Go to <a href="https://www.notion.so/profile/integrations">notion.so/profile/integrations</a> and create an
+          <strong>internal</strong> integration in your workspace.</li>
+        <li>Give it these capabilities: <em>Read content</em>, <em>Update content</em>, <em>Insert content</em>,
+          <em>Read comments</em>, <em>Insert comments</em>, and <em>Read user information including email
+          addresses</em>.</li>
+        <li>Copy its secret (it starts with <code>ntn_</code>).</li>
+        <li>In Notion, open each database that holds your tickets, then <strong>••• › Connections</strong> and add your
+          integration. Crew only sees what is shared with it.</li>
+      </ol>
+      <div class="callout"><p>The secret is stored in your macOS Keychain (service <code>notion-inbox</code>), never in
+        a file.</p></div>
+
+      <h2 id="setup">2. Run the setup</h2>
+<pre><code>git clone https://github.com/oziks/crew-app.git ~/Projects/crew
+cd ~/Projects/crew
+./setup.sh</code></pre>
+      <p>The script goes through seven steps and stops with a clear message if something is missing:</p>
+      <ol class="steps">
+        <li><strong>Tools</strong>: checks macOS, Node, Swift, git, <code>sqlite3</code>, <code>jq</code>,
+          <code>gh</code> (logged in) and <code>claude</code>.</li>
+        <li><strong>Notion token</strong>: asks for the integration's secret and stores it in the Keychain.</li>
+        <li><strong>Dependencies</strong>: <code>npm ci</code>.</li>
+        <li><strong>Your settings</strong>: a few questions (below), written to <code>~/.notion-inbox/config.json</code>.</li>
+        <li><strong>Apps</strong>: builds <strong>Crew.app</strong> and <strong>Inbox Panel.app</strong> into
+          <code>~/Applications</code>.</li>
+        <li><strong>Services</strong>: starts the poller and the engine at login (launchd).</li>
+        <li><strong>Claude Code</strong>: registers the <code>notion-inbox</code> MCP server, so Claude Code sessions can
+          read your inbox (<a href="mcp.html">MCP tools</a>).</li>
+      </ol>
+
+      <h3>What it asks</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Question</th><th>What it is for</th></tr></thead>
+          <tbody>
+            <tr><td>Your first name</td><td>Agents and messages call you by it</td></tr>
+            <tr><td>App language (en/fr)</td><td>The interface; the default is your Mac's language</td></tr>
+            <tr><td>Language agents answer in (en/fr)</td><td>What agents write to you; the default is the app's language</td></tr>
+            <tr><td>Your Notion email</td><td>To find you among the workspace's members</td></tr>
+            <tr><td>Databases to watch</td><td>Picked by number among the databases shared with the integration</td></tr>
+            <tr><td>Your team (optional)</td><td>As written in the databases' <code>Squad</code> property: new tickets of your team then show up too</td></tr>
+            <tr><td>The git repository</td><td>Where agents work, one worktree per ticket</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Run it again any time: each step skips what is already done, and your previous answers are the defaults.</p>
+
+      <h2 id="open">3. Open Crew</h2>
+      <p>Open <strong>Crew</strong> from Spotlight. The first poll fills the inbox within a minute. <kbd>⌥Space</kbd>
+        opens the panel from any app. The rest of the settings are in the app (<kbd>⌘,</kbd>): see
+        <a href="configuration.html">Configuration</a>.</p>
+
+      <h2 id="services">Services and logs</h2>
+      <ul>
+        <li>Logs: <code>~/.notion-inbox/poller.log</code> and <code>~/.notion-inbox/engine.log</code>.</li>
+        <li><code>./service.sh status</code> and <code>engine/service.sh status</code> say whether the poller and the
+          engine run.</li>
+        <li>The engine listens on <code>127.0.0.1:47821</code> only, with a token kept in
+          <code>~/.notion-inbox/engine.json</code>.</li>
+      </ul>
+
+      <h2 id="update">Update</h2>
+<pre><code>cd ~/Projects/crew
+git pull
+./setup.sh</code></pre>
+      <p>The setup rebuilds the apps and keeps your answers.</p>
+
+      <h2 id="uninstall">Uninstall</h2>
+<pre><code>./service.sh uninstall
+engine/service.sh uninstall
+app/build.sh uninstall
+claude mcp remove -s user notion-inbox
+rm -rf ~/Applications/Crew.app ~/Applications/"Inbox Panel.app"
+security delete-generic-password -s notion-inbox
+rm -rf ~/.notion-inbox   # your inbox and settings</code></pre>
+      <p>The last line deletes your local inbox, agents' transcripts and settings. Ticket worktrees live in your
+        <code>worktrees</code> folder (default <code>~/Projects/worktree</code>) and are left as they are.</p>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Crew · MIT license · <a href="https://github.com/oziks/crew-app">github.com/oziks/crew-app</a></span>
+    <span>Not affiliated with Notion or Anthropic.</span>
+  </div>
+</footer>
+</body>
+</html>

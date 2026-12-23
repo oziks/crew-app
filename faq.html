@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ and limits · Crew</title>
+<meta name="description" content="Questions about Crew: platforms, Claude usage, data, Notion, limits.">
+<link rel="icon" href="img/icon.png">
+<link rel="stylesheet" href="style.css">
+<script src="site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html"><img src="img/icon.png" alt="">Crew</a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="menu">Menu</button>
+    <ul id="menu">
+      <li><a href="index.html">Home</a></li>
+      <li><a href="features.html">Features</a></li>
+      <li><a href="install.html">Install</a></li>
+      <li><a href="configuration.html">Configuration</a></li>
+      <li><a href="mcp.html">MCP tools</a></li>
+      <li><a href="faq.html" aria-current="page">FAQ</a></li>
+      <li><a href="https://github.com/oziks/crew-app">GitHub</a></li>
+    </ul>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap" style="max-width:820px">
+    <div class="page-head">
+      <h1>FAQ and limits</h1>
+      <p class="lead">What Crew does not do, where your data goes, and a few common questions.</p>
+    </div>
+
+    <h2>Platform and accounts</h2>
+    <details open>
+      <summary>Does it run on Windows or Linux?</summary>
+      <p>No. Crew is macOS only (macOS 15 or later): the apps are SwiftUI, and the services use launchd, the Keychain
+        and macOS notifications.</p>
+    </details>
+    <details>
+      <summary>What does it need from Claude?</summary>
+      <p>Agents run on your own Claude Code login, subscription or API key, through the
+        <a href="https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk">Claude Agent SDK</a>. The SDK is under
+        Anthropic's own terms; your usage counts against your plan or your API account like any Claude Code session.
+        Crew shows your usage, and lets you pick the model and effort per kind of agent.</p>
+    </details>
+    <details>
+      <summary>Is it made by Notion or Anthropic?</summary>
+      <p>No. Crew is an independent open-source project under the MIT license. It uses Notion's public API and the
+        Claude Agent SDK.</p>
+    </details>
+
+    <h2>Data and safety</h2>
+    <details open>
+      <summary>Where does my data go?</summary>
+      <p>Crew keeps everything on your Mac, in <code>~/.notion-inbox/</code>: the inbox (SQLite), the agents'
+        transcripts, settings and logs. The Notion secret is in your Keychain. There is no Crew server, account or
+        telemetry. What leaves your Mac is what the tools themselves send: requests to Notion's API, to GitHub through
+        <code>gh</code>, and the agents' conversations to Anthropic through Claude Code.</p>
+    </details>
+    <details>
+      <summary>Can an agent push code or write to Notion on its own?</summary>
+      <p>No. Anything that leaves your machine or cannot be undone waits for your answer: pushes, PRs, Notion, Slack and
+        other service writes, POST requests, deletes and writes outside the ticket's worktree, <code>sudo</code>. You can
+        let some kinds of calls run without asking ("Always allow"), but force pushes, pushes to the main branch,
+        merges, deletes, and Notion, Slack and mail writes are never learnt.</p>
+    </details>
+    <details>
+      <summary>Is the phone app reachable from the internet?</summary>
+      <p>No. It is served on your local network only, over HTTPS with a local certificate authority, and each phone
+        pairs with a one-time code. It can answer what agents wait on; it cannot start agents, change settings or apply
+        cards.</p>
+    </details>
+    <details>
+      <summary>How do I remove everything?</summary>
+      <p>See <a href="install.html#uninstall">Uninstall</a>. Deleting <code>~/.notion-inbox</code> removes the inbox,
+        transcripts and settings.</p>
+    </details>
+
+    <h2>Notion</h2>
+    <details>
+      <summary>Why don't I see a mention?</summary>
+      <p>Crew only sees pages shared with its integration. A mention in a page that is not shared with it is not
+        seen.</p>
+    </details>
+    <details>
+      <summary>Why does a change show up late?</summary>
+      <p>The poller runs every minute, and Notion batches a page's <code>last_edited_time</code>: property changes can
+        surface one or two minutes late.</p>
+    </details>
+    <details>
+      <summary>My databases use other status names. Will it work?</summary>
+      <p>Status names and the <code>Squad</code> property follow common Notion setups. You can map your statuses in
+        Settings › Notion. Unusual schemas may need a tweak in <code>detect.mjs</code> and
+        <code>engine/notion-status.mjs</code>.</p>
+    </details>
+    <details>
+      <summary>Does closing a ticket in Crew change it in Notion?</summary>
+      <p>No. Done, ignored and the other inbox states are local to Crew: marking a topic done does not touch the Notion
+        ticket.</p>
+    </details>
+
+    <h2>Other limits</h2>
+    <details>
+      <summary>Which languages?</summary>
+      <p>The interface and the agents are available in English and French, set apart. Reminders can be
+        typed in either. The phone web app is still in French. The demo screenshots on this site show the English
+        interface.</p>
+    </details>
+    <details>
+      <summary>One repository or several?</summary>
+      <p>Agents work in one repository, set in <code>repo</code>, with one git worktree per ticket.</p>
+    </details>
+    <details>
+      <summary>How do I report a bug or contribute?</summary>
+      <p>Open an issue or a pull request on <a href="https://github.com/oziks/crew-app">GitHub</a>. <code>npm test</code>
+        runs the Node tests; <code>cd app &amp;&amp; swift run -q checks</code> runs the Swift checks.</p>
+    </details>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Crew · MIT license · <a href="https://github.com/oziks/crew-app">github.com/oziks/crew-app</a></span>
+    <span>Not affiliated with Notion or Anthropic.</span>
+  </div>
+</footer>
+</body>
+</html>
