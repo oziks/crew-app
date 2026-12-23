@@ -74,7 +74,7 @@
         <li>In Notion, open each database that holds your tickets, then <strong>••• › Connections</strong> and add your
           integration. Crew only sees what is shared with it.</li>
       </ol>
-      <div class="callout"><p>The secret is stored in your macOS Keychain (service <code>notion-inbox</code>), never in
+      <div class="callout"><p>The secret is stored in your macOS Keychain (service <code>crew</code>), never in
         a file.</p></div>
 
       <h2 id="setup">2. Run the setup</h2>
@@ -87,11 +87,11 @@ cd ~/Projects/crew
           <code>gh</code> (logged in) and <code>claude</code>.</li>
         <li><strong>Notion token</strong>: asks for the integration's secret and stores it in the Keychain.</li>
         <li><strong>Dependencies</strong>: <code>npm ci</code>.</li>
-        <li><strong>Your settings</strong>: a few questions (below), written to <code>~/.notion-inbox/config.json</code>.</li>
-        <li><strong>Apps</strong>: builds <strong>Crew.app</strong> and <strong>Inbox Panel.app</strong> into
+        <li><strong>Your settings</strong>: a few questions (below), written to <code>~/.crew/config.json</code>.</li>
+        <li><strong>Apps</strong>: builds <strong>Crew.app</strong> and <strong>Crew Panel.app</strong> into
           <code>~/Applications</code>.</li>
         <li><strong>Services</strong>: starts the poller and the engine at login (launchd).</li>
-        <li><strong>Claude Code</strong>: registers the <code>notion-inbox</code> MCP server, so Claude Code sessions can
+        <li><strong>Claude Code</strong>: registers the <code>crew-inbox</code> MCP server, so Claude Code sessions can
           read your inbox (<a href="mcp.html">MCP tools</a>).</li>
       </ol>
 
@@ -119,11 +119,11 @@ cd ~/Projects/crew
 
       <h2 id="services">Services and logs</h2>
       <ul>
-        <li>Logs: <code>~/.notion-inbox/poller.log</code> and <code>~/.notion-inbox/engine.log</code>.</li>
+        <li>Logs: <code>~/.crew/poller.log</code> and <code>~/.crew/engine.log</code>.</li>
         <li><code>./service.sh status</code> and <code>engine/service.sh status</code> say whether the poller and the
           engine run.</li>
         <li>The engine listens on <code>127.0.0.1:47821</code> only, with a token kept in
-          <code>~/.notion-inbox/engine.json</code>.</li>
+          <code>~/.crew/engine.json</code>.</li>
       </ul>
 
       <h2 id="update">Update</h2>
@@ -136,10 +136,10 @@ git pull
 <pre><code>./service.sh uninstall
 engine/service.sh uninstall
 app/build.sh uninstall
-claude mcp remove -s user notion-inbox
-rm -rf ~/Applications/Crew.app ~/Applications/"Inbox Panel.app"
-security delete-generic-password -s notion-inbox
-rm -rf ~/.notion-inbox   # your inbox and settings</code></pre>
+claude mcp remove -s user crew-inbox
+rm -rf ~/Applications/Crew.app ~/Applications/"Crew Panel.app"
+security delete-generic-password -s crew
+rm -rf ~/.crew   # your inbox and settings</code></pre>
       <p>The last line deletes your local inbox, agents' transcripts and settings. Ticket worktrees live in your
         <code>worktrees</code> folder (default <code>~/Projects/worktree</code>) and are left as they are.</p>
     </div>

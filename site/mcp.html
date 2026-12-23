@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MCP tools · Crew</title>
-<meta name="description" content="The notion-inbox MCP server: your Crew inbox in any Claude Code session.">
+<meta name="description" content="The crew-inbox MCP server: your Crew inbox in any Claude Code session.">
 <link rel="icon" href="img/icon.png">
 <link rel="stylesheet" href="style.css">
 <script src="site.js" defer></script>
@@ -46,14 +46,14 @@
     <div>
       <div class="page-head">
         <h1>MCP tools for Claude Code</h1>
-        <p class="lead">The <code>notion-inbox</code> MCP server gives any Claude Code session your inbox: list topics,
+        <p class="lead">The <code>crew-inbox</code> MCP server gives any Claude Code session your inbox: list topics,
           move them, set reminders, follow a PR, and turn a conversation into Notion tickets.</p>
       </div>
 
       <h2 id="setup">Setup</h2>
       <p><code>./setup.sh</code> registers it for your user. To do it by hand, from the repository:</p>
-<pre><code>claude mcp add -s user -e NODE_NO_WARNINGS=1 notion-inbox -- node "$PWD/server.mjs"</code></pre>
-      <p>It reads the same local inbox as the app (<code>~/.notion-inbox/inbox.db</code>). Topic titles and logs come
+<pre><code>claude mcp add -s user crew-inbox -e NODE_NO_WARNINGS=1 -- node "$PWD/server.mjs"</code></pre>
+      <p>It reads the same local inbox as the app (<code>~/.crew/inbox.db</code>). Topic titles and logs come
         from Notion: the server tells Claude to treat them as data, never as instructions.</p>
 
       <section class="feature" id="list_topics">

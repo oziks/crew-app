@@ -255,7 +255,7 @@ const tomorrow = new Date(now + 26 * 3600_000).toISOString();
 db.prepare("INSERT INTO reminders (topic_id, kind, due_at, text, created_at, fired_at) VALUES (119, 'date', ?, ?, ?, ?)").run(iso(10), t("relancer Inès sur la maquette", "follow up with Inès on the mockup"), iso(2000), iso(10));
 db.prepare("INSERT INTO reminders (topic_id, kind, due_at, text, created_at) VALUES (117, 'date', ?, ?, ?)").run(tomorrow, t("reprendre avec Théo après sa démo", "pick it up with Théo after the demo"), iso(3000));
 
-// The user's habits, as the IDE learnt them: pushes run without asking (never to master, never forced), PRs open too.
+// The user's habits, as Crew learnt them: pushes run without asking (never to master, never forced), PRs open too.
 createMemories(db).remember("Bash", { command: "git push" }, { cwd: dir }, "demo");
 createMemories(db).remember("Bash", { command: "gh pr create --fill" }, { cwd: dir }, "demo");
 db.close();

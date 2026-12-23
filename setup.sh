@@ -1,7 +1,7 @@
 #!/bin/bash
 # Installs Crew on this Mac, step by step; safe to run again (each step skips what is already there).
 #   1. checks the tools it needs; 2. stores the Notion integration's token in the Keychain; 3. asks who you are and what
-#   to watch (bin/setup.mjs → ~/.notion-inbox/config.json); 4. installs the Node dependencies; 5. builds the apps into
+#   to watch (bin/setup.mjs → ~/.crew/config.json); 4. installs the Node dependencies; 5. builds the apps into
 #   ~/Applications; 6. starts the poller and the engine at login (launchd); 7. registers the inbox's MCP server with
 #   Claude Code. Guide: README.md.
 set -euo pipefail
@@ -29,8 +29,8 @@ gh auth status >/dev/null 2>&1 || fail "gh is not logged in: gh auth login"
 echo "ok: macOS $(sw_vers -productVersion), node $(node --version), $(swift --version 2>/dev/null | head -1 | sed 's/.*version \([0-9.]*\).*/swift \1/')"
 
 step "2/7 Notion token"
-if security find-generic-password -s notion-inbox -w >/dev/null 2>&1; then
-  echo "ok: already in the Keychain (service notion-inbox)."
+if security find-generic-password -s crew -w >/dev/null 2>&1; then
+  echo "ok: already in the Keychain (service crew)."
 else
   echo "Create an internal integration at https://www.notion.so/profile/integrations (capabilities: read content,"
   echo "update content, insert content, read comments, insert comments, read user information including email),"
@@ -38,7 +38,7 @@ else
   read -r -s -p "Paste its secret (ntn_…): " secret
   echo
   [ -n "$secret" ] || fail "No token given."
-  security add-generic-password -U -s notion-inbox -a notion -w "$secret"
+  security add-generic-password -U -s crew -a notion -w "$secret"
   echo "ok: stored in the Keychain."
 fi
 
@@ -50,18 +50,18 @@ NODE_NO_WARNINGS=1 node "$HERE/bin/setup.mjs"
 
 step "5/7 Apps"
 "$HERE/app/build.sh" install
-echo "ok: ~/Applications/Crew.app and ~/Applications/Inbox Panel.app"
+echo "ok: ~/Applications/Crew.app and ~/Applications/Crew Panel.app"
 
 step "6/7 Services"
 "$HERE/service.sh" install
 "$HERE/engine/service.sh" install
 
 step "7/7 Claude Code"
-if claude mcp get notion-inbox >/dev/null 2>&1; then
-  echo "ok: the notion-inbox MCP server is already registered."
+if claude mcp get crew-inbox >/dev/null 2>&1; then
+  echo "ok: the crew-inbox MCP server is already registered."
 else
-  claude mcp add -s user -e NODE_NO_WARNINGS=1 notion-inbox -- node "$HERE/server.mjs"
-  echo "ok: Claude Code sessions can now read your inbox (notion-inbox MCP server)."
+  claude mcp add -s user crew-inbox -e NODE_NO_WARNINGS=1 -- node "$HERE/server.mjs"
+  echo "ok: Claude Code sessions can now read your inbox (crew-inbox MCP server)."
 fi
 
 printf '\n\033[1mDone.\033[0m Open Crew from Spotlight; the panel opens with ⌥Space. The first poll fills the inbox within a minute.\n'

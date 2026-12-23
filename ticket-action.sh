@@ -5,7 +5,7 @@
 # A ticket is unread while a Notion event came after the user last acted on it here; acting on a ticket marks it read.
 # The schema is owned by notion.mjs (openDb).
 set -euo pipefail
-DB="${NOTION_INBOX_DB:-$HOME/.notion-inbox/inbox.db}"
+DB="${CREW_DB:-$HOME/.crew/inbox.db}"
 action="${1:?action}" id="${2:-}"
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -154,7 +154,7 @@ if [ "$action" = link-pr ] || [ "$action" = unlink-pr ]; then
   ' "$action" "$id" "$3"
 fi
 
-# Key actions leave a trace (fzf runs them silently): ~/.notion-inbox/pane.log, with their errors.
+# Key actions leave a trace (fzf runs them silently): ~/.crew/pane.log, with their errors.
 if [ "$action" != json ]; then # json runs on every refresh
   LOG="$(dirname "$DB")/pane.log"
   echo "$(date '+%F %T') $action ${id:--}" >>"$LOG"
@@ -185,7 +185,7 @@ prs_context() {
 # The user's own Claude Code command for a full fix (config "commands": {"fix": "/ticket"}): the fix agent's first
 # message is then that command and the ticket's URL; without it, a built-in instruction. The prompts are English; the
 # engine adds the language the agent talks to the user in (engine/language.mjs).
-CONFIG="${CREW_CONFIG:-$HOME/.notion-inbox/config.json}"
+CONFIG="${CREW_CONFIG:-$HOME/.crew/config.json}"
 fix_command=""
 [ -f "$CONFIG" ] && command -v jq >/dev/null && fix_command=$(jq -r '.commands.fix // empty' "$CONFIG" 2>/dev/null || true)
 analyse_prompt="Analyse the Notion ticket $url (inbox topic #$id).$(prs_context || true) Read it with its comments, check in the code on the up-to-date main branch, then give: what is asked, whether it is real, the likely cause (file:line), the fix plan, the regression test to add. READ ONLY: write nothing to Notion (no status, no Dev, no comment), change no code, no branch nor commit. End by asking me whether I start ${fix_command:-the fix}."
@@ -193,7 +193,7 @@ fix_prompt="Fix the Notion ticket $url (inbox topic #$id).$(prs_context || true)
 
 case "$action" in
   seen) mark_seen ;;
-  prompt) # prompt TOPIC analyse|fix|chat|chat: the first message of a new agent, for the IDE engine (chat: the context put
+  prompt) # prompt TOPIC analyse|fix|chat|chat: the first message of a new agent, for Crew's engine (chat: the context put
     # before the user's own first message)
     case "${3:-analyse}" in
       chat) # a free agent: it starts from the ticket itself, read in full, before the user's first words

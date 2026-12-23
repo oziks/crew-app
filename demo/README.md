@@ -19,7 +19,7 @@ Each scene gets its own settings file, `<work>/<scene>/config.json` (`CREW_CONFI
 on the demo repo (`main`), `language` and `aiLanguage` from `DEMO_LANG`. The user's own config is never read.
 
 For each scene, `shoot.sh` builds a fresh inbox (`fixtures/make.mjs`), starts a demo engine on port 47913
-(`DEMO_PORT`), runs `InboxIDE --demo <scene> --dark` (`DEMO_LOOK=light` for the light look), then encodes the clip.
+(`DEMO_PORT`), runs `CrewApp --demo <scene> --dark` (`DEMO_LOOK=light` for the light look), then encodes the clip.
 Scratch files go to `demo/out/<scene>/` (`DEMO_WORK`): the inbox, the engine and app logs, the raw `.mov`.
 
 Out, in `DEMO_CLIPS`:
@@ -51,7 +51,7 @@ Out, in `DEMO_CLIPS`:
 - `ENGINE_DEMO=<script.json>` (`engine/demo.mjs`): the engine runs unchanged except for the model, replaced by the
   scripted `query`, GitHub, read by the real PR watch from the script, and Notion, a page change stored by the
   poller's own functions (`notionChange`). `POST /demo/<trigger>` plays a trigger.
-- `InboxIDE --demo <scene>` (`app/Sources/InboxIDE/Demo.swift`): its own defaults suite (`local.notion-inbox.ide2.demo`),
+- `CrewApp --demo <scene>` (`app/Sources/CrewApp/Demo.swift`): its own defaults suite (`local.crew.app.demo`),
   events posted to its own window only (never global, never the real mouse), and `DemoRecorder` filming the window:
   the window server's image of this app's own window (no screen permission needed), else AppKit's `cacheDisplay`
   (`DEMO_CAPTURE=views`). Frames keep the time they were drawn; ffmpeg resamples to 60 fps.

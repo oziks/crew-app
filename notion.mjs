@@ -8,7 +8,7 @@ import { ui } from "./engine/texts.mjs";
 import { isProgress, notionStatus, parentOf, snapshot } from "./detect.mjs";
 
 const token = () =>
-  process.env.NOTION_TOKEN ?? execFileSync("security", ["find-generic-password", "-s", "notion-inbox", "-w"], { encoding: "utf8" }).trim();
+  process.env.NOTION_TOKEN ?? execFileSync("security", ["find-generic-password", "-s", "crew", "-w"], { encoding: "utf8" }).trim();
 
 // method: GET without a body, POST with one, unless given (PATCH to update a page).
 export const createNotion = (secret = token()) => async (path, body, method = body ? "POST" : "GET") => {
@@ -36,20 +36,20 @@ export const createNotion = (secret = token()) => async (path, body, method = bo
   throw new Error(`Notion ${path}: rate limited`);
 };
 
-// Config (user id, watched databases, squad, repo…) lives in ~/.notion-inbox/config.json (config.mjs). An older setup
+// Config (user id, watched databases, squad, repo…) lives in ~/.crew/config.json (config.mjs). An older setup
 // kept it in .mcp.json's env, still read after the file.
 export const loadEnv = () => {
   applyConfig();
   const mcp = new URL(".mcp.json", import.meta.url);
   if (!existsSync(mcp)) return;
-  const env = JSON.parse(readFileSync(mcp, "utf8")).mcpServers?.["notion-inbox"]?.env ?? {};
+  const env = JSON.parse(readFileSync(mcp, "utf8")).mcpServers?.["crew-inbox"]?.env ?? {};
   for (const [k, v] of Object.entries(env)) process.env[k] ??= v;
 };
 
-// NOTION_INBOX_DB points everything at another DB, to test without touching the real inbox.
+// CREW_DB points everything at another DB, to test without touching the real inbox.
 const defaultDbPath = () => {
-  if (process.env.NOTION_INBOX_DB) return process.env.NOTION_INBOX_DB;
-  const dir = join(homedir(), ".notion-inbox");
+  if (process.env.CREW_DB) return process.env.CREW_DB;
+  const dir = join(homedir(), ".crew");
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   return join(dir, "inbox.db");
 };
@@ -128,7 +128,7 @@ const migrate = (db) => {
   // Who created the page.
   if (!columns(db, "topics").includes("creator")) db.exec("ALTER TABLE topics ADD COLUMN creator TEXT;");
   // The ticket's current Notion status, shown in the pane (a closing one hints at D). Filled from the snapshots.
-  // Agents the IDE engine runs (engine/), next to the Rex tabs: host 'engine', their worktree, and their transcript.
+  // Agents Crew's engine runs (engine/), next to those from before it: host 'engine', their worktree, and their transcript.
   if (!columns(db, "agents").includes("host")) db.exec("ALTER TABLE agents ADD COLUMN host TEXT; ALTER TABLE agents ADD COLUMN cwd TEXT;");
   // A pilot works through a queue of tickets with one child agent each (parent_id: the pilot's agent id).
   if (!columns(db, "agents").includes("parent_id")) db.exec("ALTER TABLE agents ADD COLUMN parent_id INTEGER");

@@ -11,10 +11,10 @@ const { text: INK, muted: MUTED, dim: DIM, green: GREEN, prompt: ACCENT } = T.te
 const CLONE = 'git clone <repo> crew && cd crew';
 const BUILD = 'app/build.sh install';
 const FILES = [
-  'InboxCore/Store.swift', 'InboxCore/Topics.swift', 'InboxCore/TicketActions.swift', 'InboxCore/Agents.swift',
-  'InboxUI/Theme.swift', 'InboxUI/Parts.swift', 'InboxUI/Runner.swift', 'InboxUI/Code.swift',
-  'InboxIDE/Tabs.swift', 'InboxIDE/Palette.swift', 'InboxIDE/Cards.swift', 'InboxIDE/Pilot.swift',
-  'InboxIDE/Browser.swift', 'InboxIDE/Settings.swift', 'InboxPanel/Panel.swift', 'InboxIDE/App.swift',
+  'CrewCore/Store.swift', 'CrewCore/Topics.swift', 'CrewCore/TicketActions.swift', 'CrewCore/Agents.swift',
+  'CrewUI/Theme.swift', 'CrewUI/Parts.swift', 'CrewUI/Runner.swift', 'CrewUI/Code.swift',
+  'CrewApp/Tabs.swift', 'CrewApp/Palette.swift', 'CrewApp/Cards.swift', 'CrewApp/Pilot.swift',
+  'CrewApp/Browser.swift', 'CrewApp/Settings.swift', 'CrewPanel/Panel.swift', 'CrewApp/App.swift',
 ];
 const STEPS = 48;
 

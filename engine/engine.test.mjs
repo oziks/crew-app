@@ -37,7 +37,7 @@ const setup = () => {
     script: async (args) => scripts.push(args.join(" ")),
     onEvent: (e) => events.push(e),
     sessions: {
-      info: async (id) => (id === "rex-s" ? { cwd: "/Users/m/Projects/web-app" } : undefined),
+      info: async (id) => (id === "old-s" ? { cwd: "/Users/m/Projects/web-app" } : undefined),
       messages: async () => [
         { type: "user", parent_tool_use_id: null, message: { content: "/ticket u" } },
         { type: "user", parent_tool_use_id: null, message: { content: "<local-command-caveat>x</local-command-caveat>" } },
@@ -68,8 +68,8 @@ test("start runs a fix in the ticket's worktree, holds the tool call until Alex 
   assert.deepEqual(scripts, [`seen ${topic}`, `doing ${topic}`]);
   assert.equal(calls[0].permissionMode, "default");
   assert.equal(calls[0].cwd, `/wt/ticket-${topic}`);
-  assert.equal(calls[0].env.NOTION_INBOX_AGENT, String(id));
-  assert.equal(calls[0].env.NOTION_INBOX_HOST, "engine");
+  assert.equal(calls[0].env.CREW_AGENT, String(id));
+  assert.equal(calls[0].env.CREW_HOST, "engine");
   assert.deepEqual(calls[0].extraArgs, { chrome: null }, "Claude in Chrome on, as in the terminal");
 
   await until(() => engine.list()[0].pending.length === 1);
@@ -265,34 +265,34 @@ test("start refuses an unknown kind or ticket, answer an unknown request", async
   assert.throws(() => engine.send(id, "  "), { status: 400 });
 });
 
-test("adopt takes over a waiting Rex agent: its history, then a fork of its session in the IDE", async () => {
+test("adopt takes over a waiting agent from before the engine: its history, then a fork of its session in Crew", async () => {
   const { db, topic, calls, make } = setup();
   const engine = make();
   const { id } = db.prepare(`INSERT INTO agents (topic_id, kind, session_id, window_id, started_at, status)
-    VALUES (?, 'fix', 'rex-s', 'window:1', 'x', 'input') RETURNING id`).get(topic);
+    VALUES (?, 'fix', 'old-s', 'window:1', 'x', 'input') RETURNING id`).get(topic);
   assert.equal(await engine.adopt(id), id);
 
   const row = db.prepare("SELECT host, cwd, window_id, status FROM agents WHERE id = ?").get(id);
   assert.deepEqual({ ...row }, { host: "engine", cwd: "/Users/m/Projects/web-app", window_id: null, status: "input" });
   assert.deepEqual(engine.events(id).map((e) => [e.type, e.data.text ?? e.data.name ?? e.data.preview ?? e.data.status ?? e.data.from]),
-    [["user", "/ticket u"], ["text", "Fix prêt."], ["tool", "Bash"], ["tool_result", "https://github.com/o/r/pull/1"], ["adopted", "rex"], ["status", "input"]]);
+    [["user", "/ticket u"], ["text", "Fix prêt."], ["tool", "Bash"], ["tool_result", "https://github.com/o/r/pull/1"], ["adopted", "session"], ["status", "input"]]);
   const before = calls.length;
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(calls.length, before, "nothing runs until Alex writes");
 
   engine.send(id, "on reprend");
   await until(() => db.prepare("SELECT session_id FROM agents WHERE id = ?").get(id).session_id === "forked");
-  assert.equal(calls.at(-1).resume, "rex-s");
+  assert.equal(calls.at(-1).resume, "old-s");
   assert.equal(calls.at(-1).forkSession, true);
   assert.equal(calls.at(-1).cwd, "/Users/m/Projects/web-app");
   assert.equal(engine.unforked(id), false, "the next resume continues the fork");
   assert.equal(await engine.adopt(id), id, "adopting an engine agent again changes nothing");
 });
 
-test("adopt refuses a Rex agent still at work", async () => {
+test("adopt refuses an earlier agent still at work", async () => {
   const { db, topic, make } = setup();
   const { id } = db.prepare(`INSERT INTO agents (topic_id, kind, session_id, started_at, status)
-    VALUES (?, 'fix', 'rex-s', 'x', 'working') RETURNING id`).get(topic);
+    VALUES (?, 'fix', 'old-s', 'x', 'working') RETURNING id`).get(topic);
   await assert.rejects(make().adopt(id), { status: 409 });
   assert.equal(db.prepare("SELECT host FROM agents WHERE id = ?").get(id).host, null);
 });
@@ -628,7 +628,7 @@ test("the assistant: conversations the clock never ends, no worktree, no write t
   const heard = engine.events(id).find((e) => e.type === "text").data.text;
   assert.match(heard, /recap of the day[\s\S]*#1 Bug export : ton go/, "the day's brief goes with the first message");
   assert.match(heard, /Alex applied your proposal "réglé par la PR"[\s\S]*et ensuite \?$/, "then the cards they answered, then their words");
-  assert.ok(!calls[0].disallowedTools.includes("Bash") && calls[0].disallowedTools.includes("mcp__notion-inbox__update_topic"), "the shell is its, the inbox's moves stay cards");
+  assert.ok(!calls[0].disallowedTools.includes("Bash") && calls[0].disallowedTools.includes("mcp__crew-inbox__update_topic"), "the shell is its, the inbox's moves stay cards");
   assert.equal(calls[0].cwd, process.env.ASSISTANT_CWD);
   delete process.env.ASSISTANT_CWD;
 });
@@ -643,7 +643,7 @@ test("a ticket agent proposes on a card: its own ticket by default, waiting on A
 
   const { proposal_id: card } = engine.propose(id, { reason: "Johan doit sortir la PR du draft", actions: [{ op: "remind", when: "2026-12-21T10:00:00+01:00", text: "relancer Johan" }] });
   assert.equal(engine.events(id).at(-1).data.actions[0].topic_id, topic, "its own ticket by default");
-  engine.propose(id, { reason: "lier une PR en une commande", actions: [{ op: "build", title: "link-pr", text: "Dans notion-inbox : ./ticket-action.sh link-pr <topic> <url>" }] });
+  engine.propose(id, { reason: "lier une PR en une commande", actions: [{ op: "build", title: "link-pr", text: "Dans crew : ./ticket-action.sh link-pr <topic> <url>" }] });
   engine.propose(id, { reason: "Retenir ?", actions: [{ op: "remember", text: "Lance la stack sur 55001 avant les captures", when: "agent:fix" }] });
   assert.throws(() => engine.propose(id, { reason: "x", actions: [{ op: "analyse" }] }), /unknown op/, "an agent proposes only its kinds of cards");
   assert.throws(() => engine.propose(id, { reason: "x", actions: [{ op: "build", title: "x" }] }), /brief/);
@@ -776,7 +776,7 @@ test("Alex's answer on a card goes on at once: Crew tells the proposing agent, n
 
 // A fake SDK whose agent answers each message with say(text, engine, id): its words, after doing what say does.
 const sayQuery = (say, ref) => ({ prompt, options }) => (async function* () {
-  const id = Number(options.env.NOTION_INBOX_AGENT);
+  const id = Number(options.env.CREW_AGENT);
   yield { type: "system", subtype: "init", model: "fake", session_id: options.sessionId ?? options.resume };
   for await (const m of prompt) {
     if (options.abortController.signal.aborted) return;

@@ -1,4 +1,4 @@
-// What the IDE remembers of the user's answers. v1: permission rules. On a held call the user may answer "toujours
+// What Crew remembers of the user's answers. v1: permission rules. On a held call the user may answer "toujours
 // autoriser ici": the call's kind becomes a rule, and the next calls of that kind run without asking. Some kinds are
 // never learnt, whatever they answer: what cannot be undone or speaks for them (force pushes, pushes to main, merges,
 // deletes, Notion, Slack and mail writes, sudo...). Every rule is theirs to read and forget (Réglages).

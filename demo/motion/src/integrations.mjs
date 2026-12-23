@@ -1,7 +1,7 @@
 // Notion and GitHub around Crew's window: small callouts with the apps' marks on the columns they feed, and
 // stylized cards of a Notion page or a GitHub PR sliding in next to the row they belong to, a thin line to it.
 // Drawn, not screenshots: layout cues only (a page title and its property rows; a PR, its checks, a review, its
-// state), all fictional (Tidy, tidy/app). The marks are the app's own badges (app/Sources/InboxIDE/Links.swift,
+// state), all fictional (Tidy, tidy/app). The marks are the app's own badges (app/Sources/CrewApp/Links.swift,
 // from Simple Icons, CC0 1.0).
 import { Path2D } from '@napi-rs/canvas';
 import { T, INK, MUTED, W, H, clipToStage, toScreen } from './stage.mjs';

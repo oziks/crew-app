@@ -1,5 +1,5 @@
-// The notion-inbox daemon: polls Notion every POLL_MS into ~/.notion-inbox/inbox.db, prints one line per topic
-// that needs the user and raises a macOS notification (NOTION_INBOX_NOTIFY=0 to mute). Run by start.sh.
+// Crew's poller: reads Notion every POLL_MS into ~/.crew/inbox.db, prints one line per topic
+// that needs the user and raises a macOS notification (CREW_NOTIFY=0 to mute). Run by start.sh.
 import { claimPoller, releasePoller } from "./lock.mjs";
 import { createNotion, loadEnv, openDb, watchedDbs } from "./notion.mjs";
 import { createPoller } from "./poll.mjs";
@@ -24,7 +24,7 @@ const alive = (pid) => {
 // A live poller (another start.sh, or a listener from before) keeps the lock: refuse instead of idling behind it.
 const owner = db.prepare("SELECT json_extract(v, '$.id') AS id FROM meta WHERE k = 'poller'").get()?.id;
 if (owner && owner !== instance && alive(owner)) {
-  console.error(`A notion-inbox poller already runs (pid ${owner}).`);
+  console.error(`A Crew poller already runs (pid ${owner}).`);
   process.exit(1);
 }
 if (owner) releasePoller(db, owner); // dead owner: take over now rather than after the TTL
@@ -44,7 +44,7 @@ const poll = createPoller({
     const glyphs = [...new Set(events.map((e) => GLYPH[e.kind] ?? "·"))].join("");
     console.log(`${clock()} ${glyphs} #${topicId} ${title}${mine ? "" : ui(" (pas à toi)", " (not yours)")}`);
     for (const e of events) console.log(`        ${e.detail.replaceAll("\n", " ").slice(0, 160)}`);
-    if (process.env.NOTION_INBOX_NOTIFY !== "0") {
+    if (process.env.CREW_NOTIFY !== "0") {
       notifications.fallback("poller", { topicIds: [topicId], title: `Notion inbox #${topicId}`, body: `${title}\n${events.at(-1).detail}`.slice(0, 200), eventAt: at }).catch(() => {});
     }
   },
@@ -53,7 +53,7 @@ const poll = createPoller({
 process.on("exit", () => releasePoller(db, instance));
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(signal, () => process.exit(0));
 
-console.log(`${clock()} notion-inbox polls every ${POLL_MS / 1000}s (pid ${instance}). Ctrl+C to stop.`);
+console.log(`${clock()} Crew polls every ${POLL_MS / 1000}s (pid ${instance}). Ctrl+C to stop.`);
 const loop = async () => {
   try {
     if (claimPoller(db, instance, Date.now(), 3 * POLL_MS)) await poll();

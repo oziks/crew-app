@@ -5,9 +5,8 @@ import { existsSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { userName } from "../config.mjs";
 
-// The user as a stored value: agent_events' from (a message) and by (an answer), assistants.title_by. Kept as first
-// written, so existing databases read the same.
-export const USER_KEY = "morgan";
+// The user as a stored value: agent_events' from (a message) and by (an answer), assistants.title_by.
+export const USER_KEY = "user";
 
 export const SCHEMA = `CREATE TABLE IF NOT EXISTS assistants (agent_id INTEGER PRIMARY KEY, title TEXT, title_by TEXT, briefed_on TEXT)`;
 

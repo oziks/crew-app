@@ -9,7 +9,7 @@ export const W = 1920;
 export const H = 1080;
 export const WIN = { x: 272, y: 138, w: 1376, h: 860 };
 export const WIN_R = 15;
-export const ACCENT = '#2b62ee'; // Ink.blue in app/Sources/InboxUI/Theme.swift
+export const ACCENT = '#2b62ee'; // Ink.blue in app/Sources/CrewUI/Theme.swift
 
 // Two looks, matching the app's own themes (Ink in Theme.swift); the clips decide: DEMO_THEME=dark (default) or light.
 const THEMES = {

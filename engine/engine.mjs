@@ -1,4 +1,4 @@
-// The IDE engine: runs one Claude Agent SDK session per inbox agent, keeps its status in inbox.db (agents, host
+// Crew's engine: runs one Claude Agent SDK session per inbox agent, keeps its status in inbox.db (agents, host
 // 'engine') and its transcript in agent_events, and holds the tool calls that need the user until they answer them.
 // Collaborators are injected (query, worktree, prompt, script) so the tests run it without the SDK, git or bash.
 import { repoDir, userName } from "../config.mjs";
@@ -105,7 +105,7 @@ Chrome is for checking a result (the :55001 stack, a page linked to the ticket) 
 You never close a ticket and never write to Notion: propose it to ${NAME}. A question that blocks a ticket: ask ${NAME} and go on with the others. The number of agents at a time is capped by ${NAME}: start_agent tells you when the cap is reached. Keep your answers short.`;
 
 export class Engine {
-  // sessions: { info(id) -> {cwd}, messages(id, cwd) -> SessionMessage[] }, to take over a Rex agent's session.
+  // sessions: { info(id) -> {cwd}, messages(id, cwd) -> SessionMessage[] }, to take over the session of an agent from before the engine.
   // pilotServer(engine, id): the MCP server config holding a pilot's tools (the SDK's, built in server.mjs).
   // agentServer(engine, id): a ticket agent's own tools (propose: its cards).
   // browserServer(engine, id): a fix or chat agent's own test browser (browser.mjs), its stdio MCP config; null: none.
@@ -358,7 +358,7 @@ export class Engine {
   }
 
   // An agent with no ticket: it cuts the user's summary into Notion tickets and creates them only after their go on its
-  // draft (find_similar_tickets, then create_tickets, through the notion-inbox MCP server). It reads the repo, writes
+  // draft (find_similar_tickets, then create_tickets, through the crew-inbox MCP server). It reads the repo, writes
   // nothing there.
   async draftTickets(summary) {
     if (!summary?.trim()) throw Object.assign(new Error("empty summary"), { status: 400 });
@@ -392,7 +392,7 @@ export class Engine {
   }
 
   newAssistant() {
-    const cwd = process.env.ASSISTANT_CWD ?? join(homedir(), ".notion-inbox", "assistant");
+    const cwd = process.env.ASSISTANT_CWD ?? join(homedir(), ".crew", "assistant");
     mkdirSync(cwd, { recursive: true });
     const { id } = this.db.prepare(`INSERT INTO agents (topic_id, kind, session_id, host, cwd, status, started_at, status_at)
       VALUES (NULL, 'assistant', ?, 'engine', ?, 'input', ${NOW}, ${NOW}) RETURNING id`).get(randomUUID(), cwd);
@@ -1010,25 +1010,25 @@ export class Engine {
       { agent_id: id, topic_id: a.topic_id, status: a.status });
   }
 
-  // Takes over a Rex agent: its conversation comes in as history; at the user's first message the engine continues it in a
-  // fork of its session, so a Rex tab left open and the engine never write the same session. Nothing runs before that
+  // Takes over an agent from before the engine: its conversation comes in as history; at the user's first message the engine continues it in a
+  // fork of its session, so a terminal left open on it and the engine never write the same session. Nothing runs before that
   // (adopting a dozen agents starts no process). Not while it works.
   async adopt(id) {
     const a = this.db.prepare("SELECT id, kind, session_id, status, host FROM agents WHERE id = ?").get(id);
     if (!a) throw Object.assign(new Error(`no agent ${id}`), { status: 404 });
     if (a.host === "engine") return id;
-    if (a.status === "working") throw Object.assign(new Error(ui("L’agent travaille encore dans Rex : reprends-le quand il t’attend.", "The agent is still working in Rex: take it back when it waits for you.")), { status: 409 });
+    if (a.status === "working") throw Object.assign(new Error(ui("L’agent travaille encore : reprends-le quand il t’attend.", "The agent is still working: take it back when it waits for you.")), { status: 409 });
     const info = await this.sessions.info(a.session_id);
     const cwd = info?.cwd ?? repoDir();
     const history = await this.sessions.messages(a.session_id, cwd);
     this.db.prepare(`UPDATE agents SET host = 'engine', cwd = ?, window_id = NULL, status = 'input', status_at = ${NOW} WHERE id = ?`).run(cwd, id);
     for (const m of history) this.importMessage(id, m);
-    this.emit(id, "adopted", { from: "rex", messages: history.length });
+    this.emit(id, "adopted", { from: "session", messages: history.length });
     this.emit(id, "status", { status: "input" });
     return id;
   }
 
-  // Adopted and not run since: its session is still Rex's.
+  // Adopted and not run since: its session is still the earlier one's.
   unforked(id) {
     const seq = (type) => this.db.prepare("SELECT max(seq) s FROM agent_events WHERE agent_id = ? AND type = ?").get(id, type).s ?? 0;
     return seq("adopted") > seq("init");
@@ -1192,7 +1192,7 @@ export class Engine {
     this.live.get(id).pending.delete(requestId);
     this.live.get(id).asked?.delete(requestId);
     if (memory) this.emit(id, "remembered", { request_id: requestId, memory });
-    // Who answered and whether they changed what the tool was to do: what the IDE may learn from, later.
+    // Who answered and whether they changed what the tool was to do: what Crew may learn from, later.
     this.emit(id, "answer", { request_id: requestId, allow: Boolean(allow), message: message ?? null, by: USER_KEY, edited: Boolean(input) });
     if (!this.live.get(id).pending.size) this.status(id, "working");
     resolve(allow
@@ -1263,7 +1263,7 @@ export class Engine {
         // stack). A pilot too: it checks its agents' results before marking a ticket handled.
         extraArgs: { chrome: null },
         ...pilot,
-        env: { ...process.env, NOTION_INBOX_AGENT: String(id), NOTION_INBOX_HOST: "engine" },
+        env: { ...process.env, CREW_AGENT: String(id), CREW_HOST: "engine" },
         // Before any allow rule (settings, sub-agents included): a ticket's Notion status is Crew's, never an agent's.
         ...(kind === "assistant" ? {} : { hooks: { PreToolUse: [{ hooks: [async (h) => statusWrite(h.tool_name, h.tool_input)
           ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: STATUS_WRITE_DENIED } }
@@ -1393,7 +1393,7 @@ export class Engine {
       this.endTurn(id);
       this.emit(id, "result", { subtype: m.subtype, cost_usd: m.total_cost_usd ?? null, turns: m.num_turns ?? null, duration_ms: m.duration_ms ?? null,
         ...(this.live.get(id)?.context ? { context_tokens: this.live.get(id).context } : {}) });
-      // The turn is over: the agent waits for the user, as a Rex tab whose Claude stopped.
+      // The turn is over: the agent waits for the user, as a terminal whose Claude stopped.
       this.status(id, m.subtype === "success" ? "input" : "failed");
       this.suiteCard(id);
       this.reportToParent(id);

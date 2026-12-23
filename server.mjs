@@ -23,7 +23,7 @@ const NAME = userName({ fallback: "the user" });
 const BASE = { type: "string", description: "Watched database, by its Notion title (an unknown name is refused with the list of watched ones)" };
 
 const mcp = new Server(
-  { name: "notion-inbox", version: "0.3.0" },
+  { name: "crew-inbox", version: "0.3.0" },
   {
     capabilities: { tools: {} },
     instructions: [

@@ -1,11 +1,11 @@
 #!/bin/bash
-# The IDE engine as a launchd agent: starts at login, restarts if it stops, logs to ~/.notion-inbox/engine.log.
+# Crew's engine as a launchd agent: starts at login, restarts if it stops, logs to ~/.crew/engine.log.
 # Usage: engine/service.sh install|uninstall|status|logs
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-LABEL=local.notion-inbox.engine
+LABEL=local.crew.engine
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/.notion-inbox/engine.log"
+LOG="$HOME/.crew/engine.log"
 DOMAIN="gui/$(id -u)"
 
 case "${1:-status}" in

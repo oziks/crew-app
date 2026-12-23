@@ -61,7 +61,7 @@ const textOf = (content) => (Array.isArray(content) ? content.map((b) => (b.type
 export const scriptedQuery = (script, { agentOf, base = ".", speed = 1, world = null } = {}) => {
   const played = new Map(); // agent id -> Set of its turns played (kept across resumes)
   return ({ prompt, options }) => {
-    const id = Number(options.env?.NOTION_INBOX_AGENT);
+    const id = Number(options.env?.CREW_AGENT);
     const agent = agentOf(id) ?? {};
     const timeline = timelineFor(script, { kind: agent.kind, topic: agent.topic_id, child: agent.parent_id != null });
     const done = played.get(id) ?? new Set();

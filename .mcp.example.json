@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "notion-inbox": {
+    "crew-inbox": {
       "command": "node",
       "args": ["/path/to/crew/server.mjs"],
       "env": {

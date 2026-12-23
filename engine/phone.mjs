@@ -219,7 +219,7 @@ export const setupHandler = ({ caFile, appUrl, peer = localPeer, language = uiLa
 };
 
 // mkcert's certificate for the Mac's names, made once (again when the LAN address changed), next to the inbox.
-export const ensureCert = (dir = join(homedir(), ".notion-inbox", "phone"), { host = lanHost(), address = lanAddress() } = {}) => {
+export const ensureCert = (dir = join(homedir(), ".crew", "phone"), { host = lanHost(), address = lanAddress() } = {}) => {
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const cert = join(dir, "cert.pem");
   const key = join(dir, "key.pem");

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { demoAsk, pickTurn, timelineFor } from "../../engine/demo.mjs";
 import { scriptFor } from "./script.mjs";
 
-// What the scenes send the scripted agents: the app's card texts (IDEModel+V2.swift, French in either language today),
+// What the scenes send the scripted agents: the app's card texts (CrewModel+Scopes.swift, French in either language today),
 // the engine's red CI message and a child's report to its pilot (engine.mjs, English), the words typed on camera
 // (Demo.swift, in the app's language).
 const SENT = {

@@ -34,7 +34,7 @@ test("the defaults: Opus 5.5 everywhere, low for the assistant, the ticket draft
   assert.deepEqual(effort, { assistant: "low", fix: "medium", analyse: "medium", chat: "medium", pilot: "medium", tickets: "low", summary: "low",
     subagent: "low", subagent_medium: "medium" });
   assert.ok(USES.every((u) => choiceFor(db, u).model === "claude-opus-5-5"));
-  assert.equal(choiceFor(db, "rex"), null, "a use the table does not know inherits, as before");
+  assert.equal(choiceFor(db, "other"), null, "a use the table does not know inherits, as before");
 });
 
 test("an override applies; the default or empty puts the default back; an invalid one is refused", () => {

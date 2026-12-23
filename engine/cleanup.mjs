@@ -52,7 +52,7 @@ export const held = async (dir, { merged = false } = {}) => {
 export const cleanup = async (db, {
   now = Date.now(), days = ttlDays(db), dry = false,
   worktrees = worktreesDir(),
-  browser = process.env.ENGINE_BROWSER_DIR ?? join(homedir(), ".notion-inbox", "browser"),
+  browser = process.env.ENGINE_BROWSER_DIR ?? join(homedir(), ".crew", "browser"),
 } = {}) => {
   const cleaned = [];
   const skipped = [];

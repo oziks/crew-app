@@ -35,7 +35,7 @@ ${languageDirective(lang)} Your text: two sentences at most around the cards (th
 // else is the user's Claude: shell (gh), Notion, Grafana, Slack…, under the agents' rule (policy.mjs): what writes outside
 // or leaves the machine waits for their yes.
 export const ASSISTANT_DENIED = [
-  "mcp__notion-inbox__update_topic", "mcp__notion-inbox__remind_topic", "mcp__notion-inbox__create_tickets", "mcp__notion-inbox__link_pr",
+  "mcp__crew-inbox__update_topic", "mcp__crew-inbox__remind_topic", "mcp__crew-inbox__create_tickets", "mcp__crew-inbox__link_pr",
 ];
 
 // The MCP servers the user set for the repo Crew works on (claude mcp add, local scope: ~/.claude.json, projects[repo]).

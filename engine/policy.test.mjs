@@ -23,7 +23,7 @@ test("what leaves the machine or cannot be undone waits for Alex", () => {
     ["Bash", { command: "rm -rf ~/Projects/web-app" }], ["Bash", { command: "cd .. && rm -r ../other" }],
     ["Bash", { command: "FOO=1 git push" }], ["Edit", { file_path: "/Users/m/.zshrc" }], ["Write", { file_path: "../web-app/x.js" }],
     ["mcp__claude_ai_Notion__notion-update-page", {}], ["mcp__plugin_slack_slack__slack_send_message", {}],
-    ["mcp__notion-inbox__create_tickets", {}], ["ExitPlanMode", { plan: "p" }], ["AskUserQuestion", { questions: [] }],
+    ["mcp__crew-inbox__create_tickets", {}], ["ExitPlanMode", { plan: "p" }], ["AskUserQuestion", { questions: [] }],
   ]) assert.equal(ask(tool, input), true, `${tool} ${JSON.stringify(input)}`);
 });
 

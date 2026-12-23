@@ -1,4 +1,4 @@
-// Crew's own settings, one JSON file: ~/.notion-inbox/config.json (CREW_CONFIG points elsewhere). setup.sh writes it;
+// Crew's own settings, one JSON file: ~/.crew/config.json (CREW_CONFIG points elsewhere). setup.sh writes it;
 // config.example.json lists every key. An environment variable of the same meaning wins over the file, so tests and
 // one-off runs set what they need without touching it.
 import { execFileSync } from "node:child_process";
@@ -6,7 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-export const configPath = () => process.env.CREW_CONFIG ?? join(homedir(), ".notion-inbox", "config.json");
+export const configPath = () => process.env.CREW_CONFIG ?? join(homedir(), ".crew", "config.json");
 
 const home = (p) => (typeof p === "string" && p.startsWith("~/") ? join(homedir(), p.slice(2)) : p);
 
@@ -16,9 +16,9 @@ const ENV = {
   "notion.userId": "NOTION_USER_ID",
   "notion.watchedDatabases": "NOTION_WATCHED_DBS",
   "notion.squad": "NOTION_SQUAD",
-  repo: "NOTION_INBOX_REPO",
-  branch: "NOTION_INBOX_BRANCH",
-  worktrees: "NOTION_INBOX_WORKTREES",
+  repo: "CREW_REPO",
+  branch: "CREW_BRANCH",
+  worktrees: "CREW_WORKTREES",
   "github.repo": "CREW_GITHUB_REPO",
   devUrl: "CREW_DEV_URL",
 };
@@ -66,13 +66,13 @@ export const userName = ({ capital = false, fallback = "l'utilisateur" } = {}) =
 // The repository agents work in, and the branch their worktrees start from. Unset, conversations run from the home
 // folder; a ticket's worktree needs it (required).
 export const repoDir = ({ required = false } = {}) => {
-  const r = process.env.NOTION_INBOX_REPO;
+  const r = process.env.CREW_REPO;
   if (r) return home(r);
-  if (required) throw new Error(`No repository set: add "repo" to ${configPath()} (or NOTION_INBOX_REPO).`);
+  if (required) throw new Error(`No repository set: add "repo" to ${configPath()} (or CREW_REPO).`);
   return homedir();
 };
-export const baseBranch = () => process.env.NOTION_INBOX_BRANCH || "main";
-export const worktreesDir = () => home(process.env.NOTION_INBOX_WORKTREES) || join(homedir(), "Projects", "worktree");
+export const baseBranch = () => process.env.CREW_BRANCH || "main";
+export const worktreesDir = () => home(process.env.CREW_WORKTREES) || join(homedir(), "Projects", "worktree");
 
 // The language agents answer in: "en" unless config "aiLanguage" (CREW_AI_LANGUAGE) is "fr". The prompts themselves
 // are English; this only says which language to talk to the user in.

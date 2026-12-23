@@ -13,7 +13,7 @@ const setup = () => {
   const feed = () => {
     const r = spawnSync("./ticket-action.sh", ["json"], {
       encoding: "utf8",
-      env: { ...process.env, NOTION_INBOX_DB: join(dir, "inbox.db") },
+      env: { ...process.env, CREW_DB: join(dir, "inbox.db") },
     });
     assert.equal(r.status, 0, r.stderr);
     return JSON.parse(r.stdout);
@@ -65,7 +65,7 @@ test("prompt gives an engine agent's first message", () => {
   const { db } = setup();
   const id = topic(db, { title: "p" });
   const run = (kind, env = {}) => spawnSync("./ticket-action.sh", ["prompt", String(id), kind], {
-    encoding: "utf8", env: { ...process.env, NOTION_INBOX_DB: db.location(), ...env },
+    encoding: "utf8", env: { ...process.env, CREW_DB: db.location(), ...env },
   });
   assert.match(run("analyse").stdout, /^Analyse the Notion ticket u \(inbox topic #\d+\)/);
   assert.match(run("analyse").stdout, /End by asking me whether I start the fix\.$/);
@@ -99,7 +99,7 @@ test("pr-loop's events reach the PR in the feed: state, review, failed check, lo
   const id = topic(db, { title: "With PR", state: "doing" });
   db.prepare("INSERT INTO prs (url, number, topic_id, created_at) VALUES ('https://github.com/o/r/pull/4242', 4242, ?, 'x')").run(id);
   for (const line of ["STATE OPEN merge=BLOCKED decision=CHANGES_REQUESTED", "CHECK lint FAILURE", "tick"]) {
-    const r = spawnSync("./ticket-action.sh", ["pr-event", "4242", line], { encoding: "utf8", env: { ...process.env, NOTION_INBOX_DB: dbPath(db) } });
+    const r = spawnSync("./ticket-action.sh", ["pr-event", "4242", line], { encoding: "utf8", env: { ...process.env, CREW_DB: dbPath(db) } });
     assert.equal(r.status, 0, r.stderr);
   }
   const pr = feed().topics.find((t) => t.id === id).prs[0];

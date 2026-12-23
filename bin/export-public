@@ -9,7 +9,7 @@ HERE=$(cd "$(dirname "$0")/.." && pwd)
 DEST="${1:-$HOME/Projects/crew-public}"
 MESSAGE="${2:-Crew}"
 AUTHOR="${CREW_EXPORT_AUTHOR:?set CREW_EXPORT_AUTHOR, e.g. \"name <id+login@users.noreply.github.com>\"}"
-CONFIG="${CREW_CONFIG:-$HOME/.notion-inbox/config.json}"
+CONFIG="${CREW_CONFIG:-$HOME/.crew/config.json}"
 
 [ -z "$(git -C "$HERE" status --porcelain)" ] || echo "note: uncommitted changes are left out (HEAD only)." >&2
 

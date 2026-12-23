@@ -1,10 +1,10 @@
-// The engine's local API, for the IDE app: 127.0.0.1 only, every request with the bearer token of
-// ~/.notion-inbox/engine.json (written at start, mode 600).
+// The engine's local API, for Crew: 127.0.0.1 only, every request with the bearer token of
+// ~/.crew/engine.json (written at start, mode 600).
 //   GET  /health                              GET  /agents
 //   POST /agents {topic_id, kind, brief?}              GET  /agents/:id/events?after=SEQ
 //   POST /agents/:id/messages {text}           POST /agents/:id/answers/:request {allow, message?, input?}
 //   POST /agents/:id/stop                      GET  /events (server-sent events: every new agent event)
-//   POST /agents/:id/adopt (a Rex agent, continued by the engine)
+//   POST /agents/:id/adopt (an agent from before the engine, continued by it)
 //   POST /agents/:id/fresh (the user's « Repartir à neuf » on a long session: a new agent on the ticket, seeded with a recap)
 //   GET /assistants  POST /assistants {brief?} (a new conversation, or the empty one)  PUT /assistants/:id {title}
 //   POST /assistants/:id/archive  POST /assistants/:id/reopen (its next message resumes its session)
@@ -96,7 +96,7 @@ export const createApi = (engine, { token, summaries = null, usage = null, ticke
         }
         case "POST /agents/:/answers/:": engine.answer(id, path[3], await readBody(req)); return json(res, 202, { ok: true });
         case "POST /agents/:/stop": engine.stop(id); return json(res, 202, { ok: true });
-        // What the IDE remembers of the user's answers: read, and forgotten on their word.
+        // What Crew remembers of the user's answers: read, and forgotten on their word.
         case "GET /memories": return json(res, 200, { memories: engine.memories.list() });
         case "DELETE /memories/:": engine.memories.forget(id); return json(res, 200, { ok: true });
         case "POST /memories": {
@@ -298,7 +298,7 @@ export const agentTools = async ({ createSdkMcpServer, tool }) => {
   });
 };
 
-export const BROWSER_DIR = process.env.ENGINE_BROWSER_DIR ?? join(homedir(), ".notion-inbox", "browser");
+export const BROWSER_DIR = process.env.ENGINE_BROWSER_DIR ?? join(homedir(), ".crew", "browser");
 
 // sites: its sessions go into each agent's browser at start (sites.mjs).
 export const browserServer = async ({ dir = BROWSER_DIR, headed = process.env.ENGINE_BROWSER_HEADED === "1", sites = null } = {}) => {
@@ -431,7 +431,7 @@ const main = async () => {
   api = createApi(engine, { token, summaries, usage: demo ? demo.demoUsage(scripted.script) : createUsage(),
     tickets: demo ? null : await createTickets(engine.db, fake ? { notion: fake } : {}), reminders, demo: triggers, notifications,
     settings: { get: () => readSettings(engine.db), put: (v) => saveSettings(engine.db, v) },
-    phone: demo || fake || process.env.NOTION_INBOX_DB ? null : await phoneControl(engine) });
+    phone: demo || fake || process.env.CREW_DB ? null : await phoneControl(engine) });
   // PR status from GitHub every 5 minutes, first pass now. ENGINE_PRS=0 turns it off (test engines). In demo mode,
   // GitHub is the script's: read on each scripted change, never on a timer.
   if (process.env.ENGINE_PRS !== "0" || demo) {
@@ -458,7 +458,7 @@ const main = async () => {
   }
   api.server.listen(port, "127.0.0.1", () => {
     // ENGINE_CONFIG: another file, for a second engine on a test inbox next to the real one.
-    const file = process.env.ENGINE_CONFIG ?? join(homedir(), ".notion-inbox", "engine.json");
+    const file = process.env.ENGINE_CONFIG ?? join(homedir(), ".crew", "engine.json");
     mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
     writeFileSync(file, JSON.stringify({ port, token, pid: process.pid }), { mode: 0o600 });
     console.log(`engine on 127.0.0.1:${port}`);
@@ -466,7 +466,7 @@ const main = async () => {
     if (!demo) engine.resumeCut();
     // Finished tickets' disk, freed 30 days on (cleanup.mjs): now, then once a day. Said in the engine's log. Only the
     // real engine on the real inbox: a test one (another inbox, fake Notion) shares the worktrees and its ticket ids.
-    if (!demo && !fake && !process.env.NOTION_INBOX_DB) {
+    if (!demo && !fake && !process.env.CREW_DB) {
       const sweep = () => import("./cleanup.mjs").then(({ cleanup }) => cleanup(engine.db)).then((r) => {
         for (const c of r.cleaned) console.log(`cleanup #${c.topic_id}: ${c.removed.join(", ")}`);
         for (const k of r.skipped) console.log(`cleanup #${k.topic_id} kept (${k.reason}): ${k.path}`);
@@ -477,7 +477,7 @@ const main = async () => {
   });
 };
 
-// A ticket made from the IDE: in one of the watched databases, assigned to the user, in the inbox at once (new.mjs).
+// A ticket made from Crew: in one of the watched databases, assigned to the user, in the inbox at once (new.mjs).
 // The bases' names are read once from Notion.
 export const createTickets = async (db, { notion = null, ids = null, userId = process.env.NOTION_USER_ID } = {}) => {
   const [{ databases, create }, n] = await Promise.all([import("../new.mjs"), import("../notion.mjs")]);

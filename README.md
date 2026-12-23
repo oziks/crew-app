@@ -20,14 +20,14 @@ The interface and the agents are available in English and French.
 - **Crew.app**: the inbox on the left (what waits for you first), one tab per agent with its live conversation, its
   permission requests and its proposals as cards you accept or ignore, the ticket on the right (Notion, worktree, PRs,
   activity). A Network view shows the agents, Notion and GitHub talking, live.
-- **Inbox Panel**: `⌥Space` from any app opens a Spotlight-like panel over the same inbox.
+- **Crew Panel**: `⌥Space` from any app opens a Spotlight-like panel over the same inbox.
 - **Agents per ticket**: *analyse* (read-only: what is asked, likely cause, plan, regression test) and *fix* (branch,
   fix, test, PR). A *pilot* takes several tickets, plans them in waves so agents never edit the same area at once, and
   starts one agent per ticket after your go. An *assistant* answers questions about your inbox.
 - **PR follow-up**: Crew watches your PRs on GitHub (checks, reviews, merge) and hands a failing CI or a review comment
   back to the ticket's agent.
 - **Reminders**: put a ticket aside until a date, or until its PRs are in production.
-- **Claude Code integration**: an MCP server (`notion-inbox`) gives any Claude Code session your inbox: list topics,
+- **Claude Code integration**: an MCP server (`crew-inbox`) gives any Claude Code session your inbox: list topics,
   move them, find similar tickets, draft new ones.
 
 Nothing is written to Notion, code or GitHub without your explicit go.
@@ -62,7 +62,7 @@ cd ~/Projects/crew
 ./setup.sh
 ```
 
-The script checks the tools above, stores the Notion secret in your Keychain (service `notion-inbox`), then asks:
+The script checks the tools above, stores the Notion secret in your Keychain (service `crew`), then asks:
 
 - your first name (agents call you by it);
 - your Notion email, to find you among the workspace's members;
@@ -70,8 +70,8 @@ The script checks the tools above, stores the Notion secret in your Keychain (se
 - your team, as written in a `Squad` property (optional: new tickets of your team then show up too);
 - the git repository agents work in.
 
-It then installs the Node dependencies, builds **Crew.app** and **Inbox Panel.app** into `~/Applications`, starts
-the poller and the engine at login (launchd), and registers the `notion-inbox` MCP server with Claude Code.
+It then installs the Node dependencies, builds **Crew.app** and **Crew Panel.app** into `~/Applications`, starts
+the poller and the engine at login (launchd), and registers the `crew-inbox` MCP server with Claude Code.
 
 Run it again any time: each step skips what is already done, and your previous answers are the defaults.
 
@@ -81,7 +81,7 @@ Open **Crew** from Spotlight. The first poll fills the inbox within a minute; `�
 
 ## Configuration
 
-Your answers live in `~/.notion-inbox/config.json` (see [`config.example.json`](config.example.json)):
+Your answers live in `~/.crew/config.json` (see [`config.example.json`](config.example.json)):
 
 | Key | What it does |
 |---|---|
@@ -99,21 +99,21 @@ Your answers live in `~/.notion-inbox/config.json` (see [`config.example.json`](
 | `settings` | Starting values for the settings page: `github.rereview` (a login asked to review again after each commit), `prod.url` (a URL answering the commit in production, for "in production" reminders) |
 
 Environment variables of the same meaning win over the file (`NOTION_USER_ID`, `NOTION_WATCHED_DBS`, `NOTION_SQUAD`,
-`NOTION_INBOX_REPO`, `NOTION_INBOX_BRANCH`, `NOTION_INBOX_WORKTREES`, `CREW_GITHUB_REPO`, `CREW_USER_NAME`), and
+`CREW_REPO`, `CREW_BRANCH`, `CREW_WORKTREES`, `CREW_GITHUB_REPO`, `CREW_USER_NAME`), and
 `CREW_CONFIG` points at another file. The rest is set in the app (`⌘,`).
 
 ## How it works
 
 - **The poller** (`poller.mjs`, plain Node) reads the pages changed in your workspace every minute, diffs them
-  against the last snapshot and records what concerns you in `~/.notion-inbox/inbox.db` (SQLite): one topic per
+  against the last snapshot and records what concerns you in `~/.crew/inbox.db` (SQLite): one topic per
   ticket, with a state (to do, doing, done, ignored) and unread when a Notion event came after you last acted on it.
   Your own edits raise nothing.
 - **The engine** (`engine/`) runs the agents through the Claude Agent SDK, one session per agent, in a git worktree
-  per ticket. It serves the apps on `127.0.0.1:47821` with a token kept in `~/.notion-inbox/engine.json`.
+  per ticket. It serves the apps on `127.0.0.1:47821` with a token kept in `~/.crew/engine.json`.
 - **The apps** (`app/`, SwiftUI) read the inbox and talk to the engine.
 - **The MCP server** (`server.mjs`) exposes the inbox to Claude Code sessions.
 
-Logs: `~/.notion-inbox/poller.log` and `engine.log`. `./service.sh status` and `engine/service.sh status` say whether
+Logs: `~/.crew/poller.log` and `engine.log`. `./service.sh status` and `engine/service.sh status` say whether
 the services run.
 
 ## Uninstall
@@ -122,10 +122,10 @@ the services run.
 ./service.sh uninstall
 engine/service.sh uninstall
 app/build.sh uninstall
-claude mcp remove -s user notion-inbox
-rm -rf ~/Applications/Crew.app ~/Applications/"Inbox Panel.app"
-security delete-generic-password -s notion-inbox
-rm -rf ~/.notion-inbox   # your inbox and settings
+claude mcp remove -s user crew-inbox
+rm -rf ~/Applications/Crew.app ~/Applications/"Crew Panel.app"
+security delete-generic-password -s crew
+rm -rf ~/.crew   # your inbox and settings
 ```
 
 ## Development
@@ -136,7 +136,7 @@ cd app && swift run -q checks     # Swift checks (prints one line per check: ok 
 app/build.sh                      # rebuild and reinstall the apps
 ```
 
-`NOTION_INBOX_DB`, `ENGINE_CONFIG` and `ENGINE_PORT` point the apps and the engine at a test inbox and engine;
+`CREW_DB`, `ENGINE_CONFIG` and `ENGINE_PORT` point the apps and the engine at a test inbox and engine;
 `ENGINE_NOTION_FAKE=1` gives the engine a stand-in Notion.
 
 ## Limits

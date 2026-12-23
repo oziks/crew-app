@@ -22,7 +22,7 @@ export const createUsage = ({ fetchFn = fetch, read = token, ttl = 5 * 60_000, b
       throw Object.assign(new Error("usage: waiting before asking again"), { status: 502 });
     }
     const res = await fetchFn("https://api.anthropic.com/api/oauth/usage", {
-      headers: { Authorization: `Bearer ${read()}`, "anthropic-beta": "oauth-2025-04-20", "User-Agent": "notion-inbox-engine" },
+      headers: { Authorization: `Bearer ${read()}`, "anthropic-beta": "oauth-2025-04-20", "User-Agent": "crew-engine" },
     });
     if (!res.ok) {
       const after = Number(res.headers?.get?.("retry-after"));

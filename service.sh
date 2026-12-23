@@ -1,17 +1,17 @@
 #!/bin/bash
-# The poller as a launchd agent: starts at login, restarts if it stops, logs to ~/.notion-inbox/poller.log.
+# The poller as a launchd agent: starts at login, restarts if it stops, logs to ~/.crew/poller.log.
 # Usage: ./service.sh install|uninstall|status|logs
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-LABEL=local.notion-inbox.poller
+LABEL=local.crew.poller
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-LOG="$HOME/.notion-inbox/poller.log"
+LOG="$HOME/.crew/poller.log"
 DOMAIN="gui/$(id -u)"
 
 case "${1:-status}" in
   install)
-    security find-generic-password -s notion-inbox -w >/dev/null 2>&1 || {
-      echo "Missing Notion token: security add-generic-password -s notion-inbox -a notion -w <ntn_...>" >&2
+    security find-generic-password -s crew -w >/dev/null 2>&1 || {
+      echo "Missing Notion token: security add-generic-password -s crew -a notion -w <ntn_...>" >&2
       exit 1
     }
     node=$(command -v node) # launchd has no nvm PATH: pin the node found now (rerun install after a node upgrade)
@@ -44,7 +44,7 @@ PLIST
     ;;
   status)
     launchctl print "$DOMAIN/$LABEL" 2>/dev/null | grep -E '^\s+(state|pid|last exit code) =' || echo "$LABEL not installed"
-    db="${NOTION_INBOX_DB:-$HOME/.notion-inbox/inbox.db}"
+    db="${CREW_DB:-$HOME/.crew/inbox.db}"
     echo "last poll: $(sqlite3 "$db" "SELECT datetime(v, 'localtime') FROM meta WHERE k = 'last_poll'" 2>/dev/null)"
     ;;
   logs) tail -n 50 -f "$LOG" ;;

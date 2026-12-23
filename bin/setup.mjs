@@ -1,4 +1,4 @@
-// Writes ~/.notion-inbox/config.json by asking, with the Notion integration's token (Keychain, service notion-inbox):
+// Writes ~/.crew/config.json by asking, with the Notion integration's token (Keychain, service crew):
 // who you are among the workspace's people, which databases to watch, your repository. Run by setup.sh; rerun it to
 // change the answers (the current ones are the defaults). Nothing is sent anywhere but Notion's API.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";

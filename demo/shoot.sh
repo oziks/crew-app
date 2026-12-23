@@ -22,8 +22,8 @@ SCENES=("$@")
 [ ${#SCENES[@]} -gt 0 ] || SCENES=("${ALL[@]}")
 mkdir -p "$CLIPS" "$WORK"
 
-(cd "$ROOT/app" && swift build -q --product InboxIDE)
-APP="$ROOT/app/.build/debug/InboxIDE"
+(cd "$ROOT/app" && swift build -q --product CrewApp)
+APP="$ROOT/app/.build/debug/CrewApp"
 
 engine_pid=""
 stop_engine() { if [ -n "$engine_pid" ]; then kill "$engine_pid" 2>/dev/null || true; wait "$engine_pid" 2>/dev/null || true; engine_pid=""; fi; }
@@ -49,14 +49,14 @@ for scene in "${SCENES[@]}"; do
 JSON
   node --no-warnings "$HERE/fixtures/make.mjs" "$dir" >/dev/null
   rm -f "$dir/engine.json"
-  NODE_NO_WARNINGS=1 CREW_USER_NAME=Alex NOTION_INBOX_DB="$dir/inbox.db" NOTION_INBOX_REPO="$dir/repo" NOTION_INBOX_BRANCH=main \
-    NOTION_INBOX_WORKTREES="$dir/wt" ENGINE_BROWSER_DIR="$dir/browser" ASSISTANT_CWD="$dir/assistant" ENGINE_PORT="$PORT" \
+  NODE_NO_WARNINGS=1 CREW_USER_NAME=Alex CREW_DB="$dir/inbox.db" CREW_REPO="$dir/repo" CREW_BRANCH=main \
+    CREW_WORKTREES="$dir/wt" ENGINE_BROWSER_DIR="$dir/browser" ASSISTANT_CWD="$dir/assistant" ENGINE_PORT="$PORT" \
     ENGINE_CONFIG="$dir/engine.json" ENGINE_DEMO="$dir/script.json" node "$ROOT/engine/server.mjs" >"$dir/engine.log" 2>&1 &
   engine_pid=$!
   for _ in $(seq 50); do [ -s "$dir/engine.json" ] && break; sleep 0.1; done
   [ -s "$dir/engine.json" ] || { echo "engine did not start: $dir/engine.log" >&2; exit 1; }
 
-  CREW_CONFIG="$CREW_CONFIG" CREW_USER_NAME=Alex NOTION_INBOX_DB="$dir/inbox.db" ENGINE_CONFIG="$dir/engine.json" DEMO_OUT="$dir" \
+  CREW_CONFIG="$CREW_CONFIG" CREW_USER_NAME=Alex CREW_DB="$dir/inbox.db" ENGINE_CONFIG="$dir/engine.json" DEMO_OUT="$dir" \
     perl -e 'alarm 180; exec @ARGV' "$APP" --demo "$scene" "--$LOOK" </dev/null 2>"$dir/app.log" || { cat "$dir/app.log" >&2; exit 1; }
   grep '^demo:' "$dir/app.log" || true
   stop_engine

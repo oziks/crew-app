@@ -1,4 +1,4 @@
-// A ticket's summary for the IDE and the panel: what it asks and where it stands, plus what changed since the user last
+// A ticket's summary for Crew and the panel: what it asks and where it stands, plus what changed since the user last
 // looked. Written by a model from the ticket's page and inbox history, kept in inbox.db (summaries) and written again
 // only when a new Notion event arrives (topics.event_at moves past the summary's upto).
 // Collaborators are injected (ask, page) so the tests run it without the SDK or Notion.

@@ -1,5 +1,5 @@
 import Foundation
-import InboxCore
+import CrewCore
 
 // Logic checks for the panel (./test.sh). One line per check; exit 1 when one fails.
 // --board <ticket-action.sh json> <engine /agents json>: prints the live queue as BallRules sorts it, to check the rule
@@ -27,10 +27,10 @@ func check(_ name: String, _ ok: Bool, _ got: @autoclosure () -> Any = "") {
 L10n.language = "fr"
 L10n.language = "en"
 check("l10n: English gives a translation, the French text when it has none, and formats arguments",
-      InboxCore.tr("Rien ne t’attend.") == "Nothing waits for you." && InboxCore.tr("Texte sans traduction") == "Texte sans traduction"
-      && InboxCore.tr("#%d remis comme avant", 12) == "#12 restored")
+      CrewCore.tr("Rien ne t’attend.") == "Nothing waits for you." && CrewCore.tr("Texte sans traduction") == "Texte sans traduction"
+      && CrewCore.tr("#%d remis comme avant", 12) == "#12 restored")
 L10n.language = "fr"
-check("l10n: French gives the text itself", InboxCore.tr("Rien ne t’attend.") == "Rien ne t’attend.")
+check("l10n: French gives the text itself", CrewCore.tr("Rien ne t’attend.") == "Rien ne t’attend.")
 
 // Log parsing
 let log = """
@@ -159,10 +159,10 @@ check("language: guessed json and diff", Highlight.language(nil, "{\"a\": 1}") =
 let rich = Markdown.blocks("Intro\nsuite\n\n- un\n  - deux\n1. trois\n> note\n| a | b |\n|---|---|\n| 1 | 2 |")
 check("markdown: paragraph, list, quote, table", rich == [.text("Intro\nsuite"), .list([ListItem(depth: 0, marker: nil, text: "un"), ListItem(depth: 1, marker: nil, text: "deux"), ListItem(depth: 0, marker: "1.", text: "trois")]), .quote("note"), .table(header: ["a", "b"], rows: [["1", "2"]])], rich)
 
-// The ticket's actions: one list for the panel and the IDE
+// The ticket's actions: one list for the panel and Crew
 let open = Topic(id: 1, title: "t", agents: [Agent(id: 2, kind: "fix", rank: 5)])
-let panelActions = TicketActions.of(open), ideActions = TicketActions.of(open, inIDE: true)
-check("actions: the IDE has the panel's list, less opening the IDE", panelActions.filter { $0.op != .openIDE } == ideActions)
+let panelActions = TicketActions.of(open), crewActions = TicketActions.of(open, inCrew: true)
+check("actions: Crew has the panel's list, less opening Crew", panelActions.filter { $0.op != .openCrew } == crewActions)
 let keys = panelActions.map(\.key).filter { !$0.isEmpty }
 check("actions: no key is used twice", Set(keys).count == keys.count, keys)
 check("actions: ↵ is the suggested next step", panelActions.first?.key == "↵" && panelActions.first?.op == .next(NextStep.of(open).action))
@@ -302,7 +302,7 @@ let made = try! EngineEvent.decoder.decode(CreatedTicket.self, from: Data(#"{"to
 check("the engine's answer decodes", made == CreatedTicket(topicId: 155, title: "Export", existed: false), made)
 check("a drafter is named by what it does", AgentNames.display(70, kind: "tickets", label: "Découpe ce texte en tickets Notion", startedAt: nil) == "Nouveaux tickets #70")
 
-// Inbox IDE 2's scopes: what waits on the user, most urgent first; a finished turn is news until they have seen it
+// Crew's scopes: what waits on the user, most urgent first; a finished turn is news until they have seen it
 func ag(_ json: String) -> EngineAgent { try! EngineEvent.decoder.decode(EngineAgent.self, from: Data(json.utf8)) }
 let asking = ag(#"{"id":1,"topic_id":10,"kind":"fix","status":"input","started_at":"x","last_seq":9,"pending":["r1"],"suite":"ton go"}"#)
 let done = ag(#"{"id":2,"topic_id":11,"kind":"fix","status":"input","started_at":"x","last_seq":9,"pending":[],"suite":"captures dans la PR"}"#)
@@ -329,9 +329,9 @@ check("asking: no time known, the oldest agent; nobody asking, none", ScopeRules
   ag(#"{"id":8,"topic_id":1,"kind":"fix","status":"input","started_at":"x","last_seq":1,"pending":["b"]}"#)])?.id == 8 && ScopeRules.asking([done, busy]) == nil)
 check("the T'attend row speaks for the agent asking longest", ScopeRules.reason(Topic(id: 30, title: "f"), agents: [newer, carder, older], seen: [:]).map { ($0.0, $0.1?.id) }.map { $0 == (.request, 22) } == true)
 check("the panel hands Crew a request with its agent, old links unchanged",
-      InboxLinks.ide(topic: 30, "agent", agent: 21, request: true) == "inbox-ide://topic/30?do=agent&agent=21&request=1"
-      && InboxLinks.ide(topic: 30, "agent", agent: 21) == "inbox-ide://topic/30?do=agent&agent=21" && InboxLinks.ide(topic: 30, "open") == "inbox-ide://topic/30?do=open")
-check("Répondre dans l’IDE answers the waiting agent only", NextStep.answers(Topic(id: 1, title: "", agents: [Agent(id: 2, kind: "fix", rank: 5)]), agent: 2)
+      InboxLinks.crew(topic: 30, "agent", agent: 21, request: true) == "crew://topic/30?do=agent&agent=21&request=1"
+      && InboxLinks.crew(topic: 30, "agent", agent: 21) == "crew://topic/30?do=agent&agent=21" && InboxLinks.crew(topic: 30, "open") == "crew://topic/30?do=open")
+check("Répondre dans Crew answers the waiting agent only", NextStep.answers(Topic(id: 1, title: "", agents: [Agent(id: 2, kind: "fix", rank: 5)]), agent: 2)
   && !NextStep.answers(Topic(id: 1, title: "", agents: [Agent(id: 2, kind: "fix", rank: 3)]), agent: 2))
 check("a card says what applying it does, before why", ProposedAction.headline([ProposedAction(topicId: 147, title: "", op: "remind", when: "prod", text: "vérifier le X")]) == "vérifier le X"
   && ProposedAction.headline([ProposedAction(topicId: 147, title: "", op: "remind", when: "prod")]) == "Rappel quand c’est en prod"
@@ -399,10 +399,10 @@ check("brief: an empty day says so", DailyBrief.make(topics: [], agents: [], see
 
 // Links in an agent's words: known tickets and PRs only, never inside code.
 let linked = InboxLinks.link("**#49** Dialer : #24230 prête, #19782 inconnu, `#49` en code, [#49](x) déjà lié", topics: [49], prs: [24230: "https://github.com/o/r/pull/24230"])
-check("links: a known ticket opens its tab", linked.hasPrefix("**[#49](inbox-ide://open/49)** Dialer"), linked)
+check("links: a known ticket opens its tab", linked.hasPrefix("**[#49](crew://open/49)** Dialer"), linked)
 check("links: a known PR its page", linked.contains("[#24230](https://github.com/o/r/pull/24230) prête"), linked)
 check("links: unknown numbers, code and existing links stay", linked.contains("#19782 inconnu") && linked.contains("`#49` en code") && linked.contains("[#49](x) déjà lié"), linked)
-check("links: the ticket a link opens", InboxLinks.topic(URL(string: "inbox-ide://open/49")!) == 49 && InboxLinks.topic(URL(string: "https://x/49")!) == nil)
+check("links: the ticket a link opens", InboxLinks.topic(URL(string: "crew://open/49")!) == 49 && InboxLinks.topic(URL(string: "https://x/49")!) == nil)
 
 let plumbing = TranscriptItem.forAssistant([.tool(seq: 1, id: "a", name: "ToolSearch", summary: "", state: .ok, output: ""),
   .tool(seq: 2, id: "b", name: "mcp__assistant__inbox_overview", summary: "", state: .ok, output: ""),
@@ -731,7 +731,7 @@ let bareVerbs = cardOps.filter { $0 != "next" && ProposedAction.verb([act($0)]).
 check("card button: every op's button says what it acts on, never a lone verb (Continuer resumes the agent on its own step)", bareVerbs.isEmpty, bareVerbs.map { ($0, ProposedAction.verb([act($0)])) })
 
 // Network view: the graph from the inbox and the engine's agents, its layout, the live events as lights.
-let netAgents = try! EngineEvent.decoder.decode([EngineAgent].self, from: Data(#"[{"id":7,"topic_id":null,"kind":"pilot","status":"working","started_at":"x","last_seq":1,"pending":[],"parent_id":null,"pilot":{"name":"Fixes","query":null,"parallel":2,"paused":false,"total":2,"done":0}},{"id":8,"topic_id":165,"kind":"fix","status":"input","started_at":"x","cwd":"/Users/m/Projects/worktree/ticket-165","last_seq":2,"pending":[],"parent_id":7},{"id":9,"topic_id":null,"kind":"assistant","status":"idle","started_at":"x","cwd":"/Users/m/.notion-inbox/assistant","last_seq":2,"pending":[]},{"id":10,"topic_id":12,"kind":"fix","status":"ended","started_at":"x","last_seq":2,"pending":[]}]"#.utf8))
+let netAgents = try! EngineEvent.decoder.decode([EngineAgent].self, from: Data(#"[{"id":7,"topic_id":null,"kind":"pilot","status":"working","started_at":"x","last_seq":1,"pending":[],"parent_id":null,"pilot":{"name":"Fixes","query":null,"parallel":2,"paused":false,"total":2,"done":0}},{"id":8,"topic_id":165,"kind":"fix","status":"input","started_at":"x","cwd":"/Users/m/Projects/worktree/ticket-165","last_seq":2,"pending":[],"parent_id":7},{"id":9,"topic_id":null,"kind":"assistant","status":"idle","started_at":"x","cwd":"/Users/m/.crew/assistant","last_seq":2,"pending":[]},{"id":10,"topic_id":12,"kind":"fix","status":"ended","started_at":"x","last_seq":2,"pending":[]}]"#.utf8))
 let netTopics = [Topic(id: 165, title: "Notif error", state: "doing", prs: [PR(number: 1204, url: "https://github.com/acme/web-app/pull/1204")]), Topic(id: 12, title: "Old", state: "doing")]
 let ng = NetworkBuild.graph(topics: netTopics, agents: netAgents, waiting: [8])
 check("network: the inbox, Notion, GitHub, the live agents (ended ones out), a child under its pilot, its repo (its ticket in its name)",
@@ -750,8 +750,8 @@ check("network: the secondary tickets join only on request", NetworkBuild.graph(
       && NetworkBuild.graph(topics: netTopics + [Topic(id: 3, title: "x")], agents: []).node("task:3") == nil, "")
 check("network: a repo from the PR, else the folder; the assistant's folder has none",
       NetworkBuild.repo(cwd: nil, prURL: "https://github.com/acme/docs/pull/360") == "docs"
-      && NetworkBuild.repo(cwd: "/Users/m/Projects/worktree/ticket-1", defaultRepo: "app") == "app" && NetworkBuild.repo(cwd: "/Users/m/Projects/notion-inbox") == "notion-inbox"
-      && NetworkBuild.repo(cwd: "/Users/m/.notion-inbox/assistant") == nil, "")
+      && NetworkBuild.repo(cwd: "/Users/m/Projects/worktree/ticket-1", defaultRepo: "app") == "app" && NetworkBuild.repo(cwd: "/Users/m/Projects/crew") == "crew"
+      && NetworkBuild.repo(cwd: "/Users/m/.crew/assistant") == nil, "")
 var netLayout = NetLayout()
 netLayout.update(ng)
 let placed = netLayout.positions
@@ -925,7 +925,7 @@ func l10nLiterals(_ pattern: String, in text: String) -> [String] {
   let re = try! NSRegularExpression(pattern: pattern)
   return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { Range($0.range(at: 1), in: text).map { String(text[$0]) } }
 }
-let l10nTableText = (try? String(contentsOf: l10nSources.appendingPathComponent("InboxCore/L10nEnglish.swift"), encoding: .utf8)) ?? ""
+let l10nTableText = (try? String(contentsOf: l10nSources.appendingPathComponent("CrewCore/L10nEnglish.swift"), encoding: .utf8)) ?? ""
 var l10nTable: [String: String] = [:]
 var l10nDuplicates: [String] = []
 for line in l10nTableText.split(separator: "\n") {
@@ -956,18 +956,18 @@ check("l10n: each translation keeps its text's placeholders", l10nBadArgs.isEmpt
 
 // The texts in English: actions, a toast, the settings' titles; their ids stay French.
 L10n.language = "en"
-let enActions = TicketActions.of(open, inIDE: true)
+let enActions = TicketActions.of(open, inCrew: true)
 check("l10n en: a ticket's actions in English", enActions.contains { $0.label == "Fix" && $0.op == .fix }
       && enActions.contains { $0.label == "Open in Notion" } && enActions.contains { $0.label == "Mark all read" }, enActions.map(\.label))
 check("l10n en: the done toast", enActions.first { $0.op == .status("done") }?.done == "→ Done", enActions.first { $0.op == .status("done") }?.done ?? "nil")
 check("l10n en: a settings page shown in English, found in both languages, its id kept",
-      InboxCore.tr(SettingsMap.pages[2].title) == "Memory and permissions" && SettingsMap.pages(matching: "permissions").map(\.title).contains("Mémoire et autorisations")
+      CrewCore.tr(SettingsMap.pages[2].title) == "Memory and permissions" && SettingsMap.pages(matching: "permissions").map(\.title).contains("Mémoire et autorisations")
       && SettingsMap.pages(matching: "langue").map(\.title) == ["Général"] && SettingsMap.pages(matching: "language").map(\.title) == ["Général"]
       && SettingsMap.places.contains { $0.title == "Memory and permissions" && $0.target == .settings("Mémoire et autorisations") },
       SettingsMap.pages(matching: "language").map(\.title))
 check("l10n en: dates follow the language", L10n.locale.identifier == "en_US" && Clock.ago(Date(timeIntervalSinceNow: -180)) == "3 min")
 L10n.language = "fr"
-check("l10n fr: back to French", TicketActions.of(open, inIDE: true).contains { $0.label == "Corriger" } && L10n.locale.identifier == "fr_FR")
+check("l10n fr: back to French", TicketActions.of(open, inCrew: true).contains { $0.label == "Corriger" } && L10n.locale.identifier == "fr_FR")
 
 // MARK: one vocabulary: a board section and its filter name one reason the same way, in both languages
 func vocabulary() -> [String] {
@@ -1003,7 +1003,7 @@ let enPairs = [(BallWhy.request, "Needs your permission", "Permissions"), (.ques
 check("vocabulary en: the same pairs, none says unread", vocabulary().isEmpty && enPairs.allSatisfy { $0.0.label == $0.1 && $0.0.plural == $0.2 }
       && Ball.ship.title == "To merge / release" && AgentState.needsOk.label == "needs your ok" && AgentKind.label("chat") == "chat"
       && ProposedAction.verb([act("next")]) == "Continue" && ProposedAction.verb([act("fix")]) == "Start the fix"
-      && ProposedAction.verb([act("done"), act("remind")]) == "Apply 2 actions" && InboxCore.tr("Ignorer") == "Dismiss",
+      && ProposedAction.verb([act("done"), act("remind")]) == "Apply 2 actions" && CrewCore.tr("Ignorer") == "Dismiss",
       vocabulary() + enPairs.map { "\($0.0.label) / \($0.0.plural)" })
 L10n.language = "fr"
 

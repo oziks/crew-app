@@ -1,6 +1,6 @@
 // A scratch inbox for the apps' selftests: ticket #147 with an analyse agent (32) and a long free agent (33), a git
 // repo for worktrees, and a second engine on it. Usage: node engine/scratch-inbox.mjs <dir> [--engine]
-// Then: NOTION_INBOX_DB=<dir>/inbox.db ENGINE_CONFIG=<dir>/engine.json app/.build/debug/InboxIDE --selftest 147
+// Then: CREW_DB=<dir>/inbox.db ENGINE_CONFIG=<dir>/engine.json app/.build/debug/CrewApp --selftest 147
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, openSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -53,8 +53,8 @@ if (process.argv.includes("--engine")) {
   const log = openSync(join(dir, "engine.log"), "a");
   spawn(process.execPath, [new URL("./server.mjs", import.meta.url).pathname], {
     detached: true, stdio: ["ignore", log, log],
-    env: { ...process.env, NOTION_INBOX_DB: join(dir, "inbox.db"), NOTION_INBOX_REPO: join(dir, "repo"),
-      NOTION_INBOX_WORKTREES: join(dir, "wt"), ENGINE_PORT: process.env.ENGINE_PORT ?? "47899", ENGINE_CONFIG: join(dir, "engine.json") },
+    env: { ...process.env, CREW_DB: join(dir, "inbox.db"), CREW_REPO: join(dir, "repo"),
+      CREW_WORKTREES: join(dir, "wt"), ENGINE_PORT: process.env.ENGINE_PORT ?? "47899", ENGINE_CONFIG: join(dir, "engine.json") },
   }).unref();
   console.log("engine starting on", process.env.ENGINE_PORT ?? "47899");
 }

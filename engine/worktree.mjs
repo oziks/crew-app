@@ -10,9 +10,9 @@ import { baseBranch, repoDir, worktreesDir } from "../config.mjs";
 
 const git = promisify(execFile);
 
-// The branch worktrees start from: NOTION_INBOX_BRANCH (config "branch"), else the remote's default branch.
+// The branch worktrees start from: CREW_BRANCH (config "branch"), else the remote's default branch.
 const defaultBranch = async (repo) => {
-  if (process.env.NOTION_INBOX_BRANCH) return baseBranch();
+  if (process.env.CREW_BRANCH) return baseBranch();
   const head = await git("git", ["-C", repo, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"]).then((r) => r.stdout.trim(), () => "");
   return head.replace(/^origin\//, "") || baseBranch();
 };

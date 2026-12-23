@@ -48,7 +48,7 @@
       </div>
 
       <h2 id="file">config.json</h2>
-      <p>Your settings live in <code>~/.notion-inbox/config.json</code>. The repository's
+      <p>Your settings live in <code>~/.crew/config.json</code>. The repository's
         <a href="https://github.com/oziks/crew-app/blob/main/config.example.json"><code>config.example.json</code></a>
         lists every key:</p>
 <pre><code>{
@@ -127,23 +127,23 @@
             <tr><td><code>NOTION_USER_ID</code></td><td><code>notion.userId</code></td></tr>
             <tr><td><code>NOTION_WATCHED_DBS</code></td><td><code>notion.watchedDatabases</code> (comma separated)</td></tr>
             <tr><td><code>NOTION_SQUAD</code></td><td><code>notion.squad</code></td></tr>
-            <tr><td><code>NOTION_INBOX_REPO</code></td><td><code>repo</code></td></tr>
-            <tr><td><code>NOTION_INBOX_BRANCH</code></td><td><code>branch</code></td></tr>
-            <tr><td><code>NOTION_INBOX_WORKTREES</code></td><td><code>worktrees</code></td></tr>
+            <tr><td><code>CREW_REPO</code></td><td><code>repo</code></td></tr>
+            <tr><td><code>CREW_BRANCH</code></td><td><code>branch</code></td></tr>
+            <tr><td><code>CREW_WORKTREES</code></td><td><code>worktrees</code></td></tr>
             <tr><td><code>CREW_GITHUB_REPO</code></td><td><code>github.repo</code></td></tr>
             <tr><td><code>CREW_DEV_URL</code></td><td><code>devUrl</code></td></tr>
             <tr><td><code>NOTION_TOKEN</code></td><td>The Notion secret, instead of the Keychain</td></tr>
-            <tr><td><code>NOTION_INBOX_DB</code></td><td>Another inbox database (a test inbox)</td></tr>
+            <tr><td><code>CREW_DB</code></td><td>Another inbox database (a test inbox)</td></tr>
             <tr><td><code>ENGINE_CONFIG</code>, <code>ENGINE_PORT</code></td><td>Another engine token file and port (a test engine)</td></tr>
             <tr><td><code>ENGINE_NOTION_FAKE=1</code></td><td>A stand-in Notion for the engine, for development</td></tr>
             <tr><td><code>POLL_MS</code></td><td>The poller's interval in milliseconds (default 60000)</td></tr>
-            <tr><td><code>NOTION_INBOX_NOTIFY=0</code></td><td>The poller raises no macOS notification</td></tr>
+            <tr><td><code>CREW_NOTIFY=0</code></td><td>The poller raises no macOS notification</td></tr>
           </tbody>
         </table>
       </div>
 
       <h2 id="files">Local files</h2>
-      <p>Everything Crew keeps is in <code>~/.notion-inbox/</code>:</p>
+      <p>Everything Crew keeps is in <code>~/.crew/</code>:</p>
       <ul>
         <li><code>config.json</code>: your settings</li>
         <li><code>inbox.db</code>: the inbox (SQLite): topics, agents, transcripts, reminders, settings</li>

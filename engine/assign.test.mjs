@@ -109,7 +109,7 @@ test("the assistant has Alex's tools and the repo's MCP servers; its Notion writ
   engine.send(assistant, "assigne-moi #1");
   await new Promise((r) => setTimeout(r, 20));
   const denied = seen[0].disallowedTools;
-  assert.ok(!denied.includes("Bash") && denied.includes("mcp__notion-inbox__update_topic"));
+  assert.ok(!denied.includes("Bash") && denied.includes("mcp__crew-inbox__update_topic"));
   assert.equal(decide("mcp__notion__notion-update-page", {}).ask, true, "a Notion write waits for Alex");
   assert.equal(decide("mcp__notion__notion-fetch", {}).ask, false);
   assert.equal(decide("Bash", { command: "gh api -X POST repos/a/b/pulls/1/requested_reviewers" }, { cwd: "/tmp/x" }).ask, true);
