@@ -14,6 +14,7 @@
 import { createServer as createHttp } from "node:http";
 import { createServer as createHttps } from "node:https";
 import { ui } from "./texts.mjs";
+import { uiLanguage } from "../config.mjs";
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -154,21 +155,23 @@ const body = async (req) => {
   for await (const c of req) { raw += c; if (raw.length > 200_000) throw Object.assign(new Error("too large"), { status: 413 }); }
   try { return raw ? JSON.parse(raw) : {}; } catch { throw Object.assign(new Error("invalid JSON"), { status: 400 }); }
 };
-const file = (res, name) => {
+// A page gets Crew's app language written in ({{LANGUAGE}}): the phone's own wins when it is French or English.
+const file = (res, name, language) => {
   const path = join(STATIC, name);
   if (!name || name.includes("..") || !existsSync(path)) return send(res, 404, { error: "not found" });
   const ext = name.slice(name.lastIndexOf("."));
-  send(res, 200, readFileSync(path), TYPES[ext] ?? "application/octet-stream");
+  const content = ext === ".html" ? readFileSync(path, "utf8").replaceAll("{{LANGUAGE}}", language()) : readFileSync(path);
+  send(res, 200, content, TYPES[ext] ?? "application/octet-stream");
 };
 
 // The app's requests: its files, pairing, then only with a phone's token: the feed and an answer.
 // publicKey: the engine's VAPID key, for the app to subscribe to its pushes (null: no notifications here).
-export const phoneHandler = (engine, phones, { publicKey = null, peer = localPeer } = {}) => async (req, res) => {
+export const phoneHandler = (engine, phones, { publicKey = null, peer = localPeer, language = uiLanguage } = {}) => async (req, res) => {
   try {
     if (!peer(req.socket.remoteAddress)) { req.socket.destroy(); return; }
     const url = new URL(req.url, "https://phone");
     const p = url.pathname;
-    if (req.method === "GET" && !p.startsWith("/api/")) return file(res, p === "/" ? "index.html" : p.slice(1));
+    if (req.method === "GET" && !p.startsWith("/api/")) return file(res, p === "/" ? "index.html" : p.slice(1), language);
     if (req.method === "POST" && p === "/api/pair") {
       const { code, name } = await body(req);
       return send(res, 201, phones.pair(code, name));
@@ -200,7 +203,7 @@ export const phoneHandler = (engine, phones, { publicKey = null, peer = localPee
 
 // The setup page and the certificate authority's public certificate, over plain http: what a phone needs before it
 // can trust the app's https.
-export const setupHandler = ({ caFile, appUrl, peer = localPeer }) => (req, res) => {
+export const setupHandler = ({ caFile, appUrl, peer = localPeer, language = uiLanguage }) => (req, res) => {
   if (!peer(req.socket.remoteAddress)) { req.socket.destroy(); return; }
   const p = new URL(req.url, "http://setup").pathname;
   if (p === "/crew-ca.crt") {
@@ -208,9 +211,10 @@ export const setupHandler = ({ caFile, appUrl, peer = localPeer }) => (req, res)
     return res.end(readFileSync(caFile));
   }
   if (p === "/") {
-    const html = readFileSync(join(STATIC, "setup.html"), "utf8").replaceAll("{{APP_URL}}", appUrl);
+    const html = readFileSync(join(STATIC, "setup.html"), "utf8").replaceAll("{{APP_URL}}", appUrl).replaceAll("{{LANGUAGE}}", language());
     return send(res, 200, html, "text/html; charset=utf-8");
   }
+  if (p === "/lang.js") return file(res, "lang.js", language);
   send(res, 404, { error: "not found" });
 };
 

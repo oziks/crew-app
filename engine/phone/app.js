@@ -1,6 +1,52 @@
 // Crew on the phone: pair with the code Crew shows, then what waits on the user, each request with its context, and the
 // fleet at work. Read every 3 seconds while the app is in front. Cards are applied in Crew only.
-"use strict";
+import { phoneLanguage } from "./lang.js";
+
+// MARK: language
+
+// The phone's language when it is French or English, else Crew's (written into the page by the server). The texts are
+// written in French; EN gives their English. What agents and Notion wrote is shown as it is.
+const LANG = phoneLanguage(navigator.languages?.length ? navigator.languages : [navigator.language], document.documentElement.dataset.crewLanguage);
+document.documentElement.lang = LANG;
+const EN = {
+  "Notifications refusées : Réglages iPhone › Notifications › Crew.": "Notifications denied: iPhone Settings › Notifications › Crew.",
+  "Pour les notifications, ouvre Crew depuis l'écran d'accueil.": "For notifications, open Crew from the Home Screen.",
+  "Reçois une notification quand un agent t'attend.": "Get notified when an agent is waiting on you.",
+  "Activer": "Enable",
+  "Erreur {status}": "Error {status}",
+  "Téléphone": "Phone",
+  "Appairer": "Pair",
+  "Entre le code affiché dans Crew, Réglages › Téléphone.": "Enter the code shown in Crew, Settings › Phone.",
+  "Sur iPhone, ajoute d'abord Crew à l'écran d'accueil (Partager › Sur l'écran d'accueil) et appaire depuis l'app : Safari et l'app ne partagent pas leur appairage.":
+    "On iPhone, first add Crew to the Home Screen (Share › Add to Home Screen) and pair from the app: Safari and the app don't share their pairing.",
+  "Écrit…": "Writing…",
+  "Réfléchit…": "Thinking…",
+  "Lance un sous-agent…": "Starting a subagent…",
+  "Exécute une commande…": "Running a command…",
+  "Modifie le code…": "Editing code…",
+  "Lit le code…": "Reading code…",
+  "Utilise {tool}…": "Using {tool}…",
+  "Prépare…": "Preparing…",
+  "Fix": "Fix", "Analyse": "Analysis", "Assistant": "Assistant", "Pilote": "Pilot", "Vérification": "Verification", "Outil": "Tool",
+  "Répondre": "Answer",
+  "Moins": "Less",
+  "Lire tout": "Read all",
+  "Ce qu'il faut changer au plan (facultatif)": "What to change in the plan (optional)",
+  "Pourquoi (facultatif)": "Why (optional)",
+  "Refuser": "Decline",
+  "Approuver": "Approve",
+  "Autoriser": "Allow",
+  "Connexion au Mac…": "Connecting to the Mac…",
+  "T'attend": "Waiting on you",
+  "Rien ne t'attend.": "Nothing is waiting on you.",
+  "Cartes à appliquer dans Crew": "Cards to apply in Crew",
+  "Au travail": "At work",
+  "Aucun agent ne travaille.": "No agent is working.",
+  "{n} t'attend": "{n} waiting",
+  "à jour": "up to date",
+  "Mac injoignable": "Mac unreachable",
+};
+const t = (fr, vars = {}) => (LANG === "en" ? EN[fr] ?? fr : fr).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 
 const main = document.getElementById("main");
 const state = document.getElementById("state");
@@ -39,7 +85,7 @@ const readPush = async () => {
 const enablePush = async () => {
   push.busy = true; push.error = null; render();
   try {
-    if (await Notification.requestPermission() !== "granted") throw new Error("Notifications refusées : Réglages iPhone › Notifications › Crew.");
+    if (await Notification.requestPermission() !== "granted") throw new Error(t("Notifications refusées : Réglages iPhone › Notifications › Crew."));
     const reg = await navigator.serviceWorker.ready;
     const { key } = await api("/api/push");
     const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
@@ -49,10 +95,10 @@ const enablePush = async () => {
 };
 const pushBar = () => {
   if (!push.supported || push.on) return null;
-  if (!standalone()) return el("div", { class: "note" }, "Pour les notifications, ouvre Crew depuis l'écran d'accueil.");
+  if (!standalone()) return el("div", { class: "note" }, t("Pour les notifications, ouvre Crew depuis l'écran d'accueil."));
   return el("div", { class: "note" },
-    el("span", {}, "Reçois une notification quand un agent t'attend."),
-    el("button", { class: "btn go small", disabled: push.busy, onclick: enablePush }, "Activer"),
+    el("span", {}, t("Reçois une notification quand un agent t'attend.")),
+    el("button", { class: "btn go small", disabled: push.busy, onclick: enablePush }, t("Activer")),
     push.error ? el("div", { class: "err" }, push.error) : null);
 };
 
@@ -88,7 +134,7 @@ const api = async (path, opts = {}) => {
   const r = await fetch(path, { ...opts, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) } });
   const body = await r.json().catch(() => ({}));
   if (r.status === 401 && token) { localStorage.removeItem(KEY); token = null; render(); }
-  if (!r.ok) throw new Error(body.error || `Erreur ${r.status}`);
+  if (!r.ok) throw new Error(body.error || t("Erreur {status}", { status: r.status }));
   return body;
 };
 
@@ -100,32 +146,32 @@ const pairing = () => {
   const go = el("button", { class: "btn go", onclick: async () => {
     go.disabled = true; err.textContent = "";
     try {
-      const r = await api("/api/pair", { method: "POST", body: JSON.stringify({ code: input.value, name: /iPhone/.test(navigator.userAgent) ? "iPhone" : "Téléphone" }) });
+      const r = await api("/api/pair", { method: "POST", body: JSON.stringify({ code: input.value, name: /iPhone/.test(navigator.userAgent) ? "iPhone" : t("Téléphone") }) });
       token = r.token; localStorage.setItem(KEY, token); tick(); readPush();
     } catch (e) { err.textContent = e.message; go.disabled = false; }
-  } }, "Appairer");
+  } }, t("Appairer"));
   return el("div", { class: "pair" },
-    el("p", {}, "Entre le code affiché dans Crew, Réglages › Téléphone."),
+    el("p", {}, t("Entre le code affiché dans Crew, Réglages › Téléphone.")),
     input, err, el("div", { class: "actions" }, go),
-    standalone() ? null : el("p", { class: "hint" }, "Sur iPhone, ajoute d'abord Crew à l'écran d'accueil (Partager › Sur l'écran d'accueil) et appaire depuis l'app : Safari et l'app ne partagent pas leur appairage."));
+    standalone() ? null : el("p", { class: "hint" }, t("Sur iPhone, ajoute d'abord Crew à l'écran d'accueil (Partager › Sur l'écran d'accueil) et appaire depuis l'app : Safari et l'app ne partagent pas leur appairage.")));
 };
 
 // MARK: what waits
 
 const activity = (a) => {
   if (!a) return null;
-  if (a.state === "writing") return "Écrit…";
-  if (a.state !== "tool") return "Réfléchit…";
-  const t = a.tool ?? "";
-  if (t === "Task" || t === "Agent") return "Lance un sous-agent…";
-  if (t === "Bash") return "Exécute une commande…";
-  if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(t)) return "Modifie le code…";
-  if (/^(Read|Grep|Glob)$/.test(t)) return "Lit le code…";
-  return `Utilise ${t}…`;
+  if (a.state === "writing") return t("Écrit…");
+  if (a.state !== "tool") return t("Réfléchit…");
+  const tool = a.tool ?? "";
+  if (tool === "Task" || tool === "Agent") return t("Lance un sous-agent…");
+  if (tool === "Bash") return t("Exécute une commande…");
+  if (/^(Edit|MultiEdit|Write|NotebookEdit)$/.test(tool)) return t("Modifie le code…");
+  if (/^(Read|Grep|Glob)$/.test(tool)) return t("Lit le code…");
+  return t("Utilise {tool}…", { tool });
 };
 
 const KINDS = { fix: "Fix", analyse: "Analyse", assistant: "Assistant", pilot: "Pilote", verify: "Vérification", build: "Outil" };
-const kind = (x) => x.label || KINDS[x.kind] || "Agent";
+const kind = (x) => x.label || (KINDS[x.kind] ? t(KINDS[x.kind]) : "Agent");
 const name = (x) => x.title ? `#${x.topic_id} ${x.title}` : (x.label || `Agent ${x.agent_id}`);
 
 const answer = async (r, allow, extra = {}) => {
@@ -167,7 +213,7 @@ const questions = (r) => {
       el("button", { class: "btn go", disabled: !done || busy.has(r.request_id), onclick: () => {
         const answers = Object.fromEntries(qs.map((q) => [q.question, [...(mine[q.question] ?? [])].join(", ")]));
         answer(r, true, { input: { ...r.input, answers } });
-      } }, "Répondre")),
+      } }, t("Répondre"))),
   ];
 };
 
@@ -182,44 +228,44 @@ const request = (r) => {
     r.reason ? el("div", { class: "reason" }, r.reason) : null,
     what(r),
     ctx ? el("div", { class: `ctx${open ? "" : " cut"}` }, ctx) : null,
-    ctx && ctx.length > 280 ? el("button", { class: "more", onclick: () => { open ? opened.delete(r.request_id) : opened.add(r.request_id); render(); } }, open ? "Moins" : "Lire tout") : null,
+    ctx && ctx.length > 280 ? el("button", { class: "more", onclick: () => { open ? opened.delete(r.request_id) : opened.add(r.request_id); render(); } }, open ? t("Moins") : t("Lire tout")) : null,
     asks ? questions(r) : el("div", { class: "actions" },
       el("button", { class: "btn no", disabled: busy.has(r.request_id), onclick: () => {
-        const why = prompt(plan ? "Ce qu'il faut changer au plan (facultatif)" : "Pourquoi (facultatif)");
+        const why = prompt(plan ? t("Ce qu'il faut changer au plan (facultatif)") : t("Pourquoi (facultatif)"));
         if (why === null) return;
         answer(r, false, why ? { message: why } : {});
-      } }, plan ? "Refuser" : "Refuser"),
-      el("button", { class: "btn go", disabled: busy.has(r.request_id), onclick: () => answer(r, true) }, plan ? "Approuver" : "Autoriser")));
+      } }, t("Refuser")),
+      el("button", { class: "btn go", disabled: busy.has(r.request_id), onclick: () => answer(r, true) }, plan ? t("Approuver") : t("Autoriser"))));
 };
 
 const render = () => {
   main.replaceChildren();
   if (!token) { state.textContent = ""; return main.append(pairing()); }
   if (problem) main.append(el("div", { class: "err", style: "margin-top:12px" }, problem));
-  if (!feed) return main.append(el("div", { class: "empty", style: "margin-top:20px" }, "Connexion au Mac…"));
+  if (!feed) return main.append(el("div", { class: "empty", style: "margin-top:20px" }, t("Connexion au Mac…")));
   const { requests, cards, fleet } = feed;
   const bar = pushBar();
   if (bar) main.append(bar);
-  main.append(el("h2", {}, "T'attend", el("span", { class: "n" }, requests.length || "")));
-  if (!requests.length) main.append(el("div", { class: "empty" }, "Rien ne t'attend."));
+  main.append(el("h2", {}, t("T'attend"), el("span", { class: "n" }, requests.length || "")));
+  if (!requests.length) main.append(el("div", { class: "empty" }, t("Rien ne t'attend.")));
   requests.forEach((r) => main.append(request(r)));
   if (cards.length) {
-    main.append(el("h2", {}, "Cartes à appliquer dans Crew", el("span", { class: "n" }, cards.length)));
+    main.append(el("h2", {}, t("Cartes à appliquer dans Crew"), el("span", { class: "n" }, cards.length)));
     cards.forEach((c) => main.append(el("div", { class: "row" }, el("span", { class: "t" }, `${name(c)} · ${c.reason || c.actions.map((a) => a.op).join(", ")}`))));
   }
-  main.append(el("h2", {}, "Au travail", el("span", { class: "n" }, fleet.length || "")));
-  if (!fleet.length) main.append(el("div", { class: "empty" }, "Aucun agent ne travaille."));
+  main.append(el("h2", {}, t("Au travail"), el("span", { class: "n" }, fleet.length || "")));
+  if (!fleet.length) main.append(el("div", { class: "empty" }, t("Aucun agent ne travaille.")));
   fleet.forEach((a) => main.append(el("div", { class: "row" },
     el("span", { class: `dot ${a.status === "working" || a.status === "preparing" ? "work" : "wait"}` }),
     el("span", { class: "t" }, name(a)),
-    el("span", { class: "s" }, activity(a.activity) || (a.status === "preparing" ? "Prépare…" : "")))));
+    el("span", { class: "s" }, activity(a.activity) || (a.status === "preparing" ? t("Prépare…") : "")))));
 };
 
 const tick = async () => {
   if (!token || document.hidden) return;
   try {
     feed = await api("/api/feed");
-    state.textContent = feed.requests.length ? `${feed.requests.length} t'attend` : "à jour";
+    state.textContent = feed.requests.length ? t("{n} t'attend", { n: feed.requests.length }) : t("à jour");
     state.className = "";
     syncSystem(feed.requests);
     const first = !rendered; rendered = true;
@@ -228,7 +274,7 @@ const tick = async () => {
     return;
   } catch (e) {
     if (!token) return;
-    state.textContent = "Mac injoignable"; state.className = "off";
+    state.textContent = t("Mac injoignable"); state.className = "off";
   }
   render();
 };

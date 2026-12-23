@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { createServer } from "node:http";
-import { createPhones, feed, localPeer, notice, phoneHandler } from "./phone.mjs";
+import { createPhones, feed, localPeer, notice, phoneHandler, setupHandler } from "./phone.mjs";
+import { phoneLanguage } from "./phone/lang.js";
 
 const fakeEngine = (db) => {
   db.exec("CREATE TABLE agent_events (agent_id INTEGER, seq INTEGER, type TEXT, data TEXT, at TEXT)");
@@ -94,6 +95,24 @@ test("notifications: a phone subscribes with a valid subscription only; a reques
   const n = notice(engine, { agent_id: 7, type: "permission", data: { request_id: "r1", tool: "Bash", input: { command: "git push" } } });
   assert.deepEqual([n.title, n.body, n.tag, n.badge], ["#165 Export perd les colonnes", "Autorisation : git push", "7:r1", 1]);
   assert.equal(notice(engine, { agent_id: 7, data: { request_id: "q", tool: "AskUserQuestion", input: { questions: [{ question: "Où ?" }] } } }).body, "Question : Où ?");
+});
+
+test("the phone app's language: the phone's when French or English, else Crew's, which the pages carry", async () => {
+  assert.equal(phoneLanguage(["fr-FR", "en-US"], "en"), "fr");
+  assert.equal(phoneLanguage(["en-US", "fr-FR"], "fr"), "en");
+  assert.equal(phoneLanguage(["de-DE", "en-US"], "fr"), "fr", "a phone in neither: Crew's app language");
+  assert.equal(phoneLanguage(["de-DE"], "en"), "en");
+  assert.equal(phoneLanguage([], "xx"), "en");
+  const db = new DatabaseSync(":memory:");
+  const app = createServer(phoneHandler(fakeEngine(db), createPhones(db), { language: () => "fr" })).listen(0);
+  const setup = createServer(setupHandler({ caFile: "/dev/null", appUrl: "https://mac.local/", language: () => "en" })).listen(0);
+  try {
+    assert.match(await (await fetch(`http://127.0.0.1:${app.address().port}/`)).text(), /data-crew-language="fr"/);
+    const page = await (await fetch(`http://127.0.0.1:${setup.address().port}/`)).text();
+    assert.match(page, /data-crew-language="en"/);
+    assert.ok(page.includes('href="https://mac.local/"') && !page.includes("{{"));
+    assert.match(await (await fetch(`http://127.0.0.1:${setup.address().port}/lang.js`)).text(), /export const phoneLanguage/);
+  } finally { app.close(); setup.close(); }
 });
 
 test("only this network reaches the phone's servers: never a global IPv6 address from elsewhere", () => {
